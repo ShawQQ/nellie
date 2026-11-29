@@ -54,7 +54,7 @@ func widen(v BencodeValue, err error) (BencodeValue, error) {
 func (d *Decoder) readNumber(delim byte, start int64) (string, error) {
 	s, err := d.r.readUntil(delim, int(d.Options.MaxNumLen))
 	if errors.Is(err, io.ErrShortBuffer) {
-		return "", &BencodeSyntaxError{Msg: "Number too long", Pos: int(d.r.pos)}
+		return "", &BencodeSyntaxError{Msg: "Number too long", Pos: int(start)}
 	}
 	return string(s), err
 }
@@ -140,7 +140,15 @@ func validInt(s string) bool {
 	case digits == "0":
 		return s == "0"
 	}
-	return '1' <= digits[0] && digits[0] <= '9'
+	if digits[0] < '1' || digits[0] > '9' { //0 come primo elemento non valido
+		return false
+	}
+	for i := 1; i < len(digits); i++ {
+		if digits[i] < '0' || digits[i] > '9' {
+			return false
+		}
+	}
+	return true
 }
 
 func (d *Decoder) decodeList() (BencodeList, error) {
@@ -164,7 +172,7 @@ func (d *Decoder) decodeList() (BencodeList, error) {
 		}
 		v, err := d.value()
 		if err != nil {
-			lastErr = nil
+			lastErr = err
 			break
 		}
 		list = append(list, v)
