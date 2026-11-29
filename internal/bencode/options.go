@@ -3,7 +3,7 @@ package bencode
 const (
 	maximumRecursionDepth = 100
 	strict                = true
-	maxNumLen             = 20
+	maxNumLen             = 24
 )
 
 type DecoderOptions struct {
