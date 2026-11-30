@@ -19,3 +19,13 @@ func DefaultDecoderOptions() DecoderOptions {
 		MaxNumLen: maxNumLen,
 	}
 }
+
+type EncoderOptions struct {
+	MaxNumLen int64
+}
+
+func DefaultEncoderOptions() EncoderOptions {
+	return EncoderOptions{
+		MaxNumLen: maxNumLen,
+	}
+}
