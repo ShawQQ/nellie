@@ -10,3 +10,12 @@ type BencodeSyntaxError struct {
 func (e *BencodeSyntaxError) Error() string {
 	return fmt.Sprintf("Bencode error: %s at position %d", e.Msg, e.Pos)
 }
+
+type BencodeEncodeError struct {
+	Pos int
+	Msg string
+}
+
+func (e *BencodeEncodeError) Error() string {
+	return fmt.Sprintf("Bencode encode error: %s at position %d", e.Msg, e.Pos)
+}
