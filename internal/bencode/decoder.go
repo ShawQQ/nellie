@@ -11,14 +11,13 @@ import (
 type Decoder struct {
 	Options DecoderOptions
 	r       *reader
-	depth   int64
+	depth   int
 	err     error
 }
 
 func NewDecoder(r io.Reader) *Decoder {
 	return &Decoder{
-		r:       newReader(r),
-		Options: DefaultDecoderOptions(),
+		r: newReader(r),
 	}
 }
 
@@ -52,7 +51,7 @@ func widen(v BencodeValue, err error) (BencodeValue, error) {
 
 // funziona di utilità per leggere interi contenuti negli stream bencode
 func (d *Decoder) readNumber(delim byte, start int64) (string, error) {
-	s, err := d.r.readUntil(delim, int(d.Options.MaxNumLen))
+	s, err := d.r.readUntil(delim, int(d.Options.maxNumLen()))
 	if errors.Is(err, io.ErrShortBuffer) {
 		return "", &BencodeSyntaxError{Msg: "Number too long", Pos: int(start)}
 	}
@@ -121,7 +120,7 @@ func (d *Decoder) decodeInt() (BencodeInt, error) {
 	if err != nil {
 		return 0, err
 	}
-	if d.Options.Strict && !validInt(s) {
+	if !d.Options.LenientInts && !validInt(s) {
 		return 0, &BencodeSyntaxError{Msg: fmt.Sprintf("%q is not a valid integer", s), Pos: int(start)}
 	}
 	n, err := strconv.ParseInt(s, 10, 64)
@@ -231,7 +230,7 @@ func (d *Decoder) decodeDictionary() (BencodeDictionary, error) {
 
 // funzione di utilità per controllare la ricorsione di liste/dizionari
 func (d *Decoder) enter() error {
-	max := d.Options.MaxDepth
+	max := d.Options.maxDepth()
 	if max > 0 && d.depth >= max {
 		return &BencodeSyntaxError{Msg: fmt.Sprintf("Maximum recursion level %d reached", max), Pos: int(d.r.pos)}
 	}

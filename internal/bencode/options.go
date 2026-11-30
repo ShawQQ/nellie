@@ -2,30 +2,36 @@ package bencode
 
 const (
 	maximumRecursionDepth = 100
-	strict                = true
 	maxNumLen             = 24
 )
 
 type DecoderOptions struct {
-	MaxDepth  int64
-	Strict    bool
-	MaxNumLen int64
+	MaxDepth    int
+	LenientInts bool
+	MaxNumLen   int
 }
 
-func DefaultDecoderOptions() DecoderOptions {
-	return DecoderOptions{
-		MaxDepth:  maximumRecursionDepth,
-		Strict:    strict,
-		MaxNumLen: maxNumLen,
+func (o DecoderOptions) maxDepth() int {
+	if o.MaxDepth == 0 {
+		return maximumRecursionDepth
 	}
+	return o.MaxDepth
+}
+
+func (o DecoderOptions) maxNumLen() int {
+	if o.MaxNumLen == 0 {
+		return maxNumLen
+	}
+	return o.MaxNumLen
 }
 
 type EncoderOptions struct {
-	MaxNumLen int64
+	MaxDepth int
 }
 
-func DefaultEncoderOptions() EncoderOptions {
-	return EncoderOptions{
-		MaxNumLen: maxNumLen,
+func (o EncoderOptions) maxDepth() int {
+	if o.MaxDepth == 0 {
+		return maximumRecursionDepth
 	}
+	return o.MaxDepth
 }

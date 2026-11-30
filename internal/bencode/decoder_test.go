@@ -56,7 +56,7 @@ func TestDecodeValid(t *testing.T) {
 			"cow":  BencodeString("moo"),
 			"spam": BencodeString("eggs"),
 		}},
-		{"dizionario annidato", "d4:listli1ei2ee3:numi3e4:subdd1:ai1eeee", BencodeDictionary{
+		{"dizionario annidato", "d4:listli1ei2ee3:numi3e4:subdd1:ai1eee", BencodeDictionary{
 			"list": BencodeList{BencodeInt(1), BencodeInt(2)},
 			"num":  BencodeInt(3),
 			"subd": BencodeDictionary{"a": BencodeInt(1)},
@@ -218,7 +218,7 @@ func TestDecodeReaderErrors(t *testing.T) {
 }
 
 func TestDecodeSlowSource(t *testing.T) {
-	const input = "d4:listli1ei-2e3:fooe3:numi3e4:subdd1:ai1eeee"
+	const input = "d4:listli1ei-2e3:fooe3:numi3e4:subdd1:ai1eee"
 
 	want, err := decodeOne(input, nil)
 	if err != nil {
@@ -242,7 +242,7 @@ func TestDecodeSlowSource(t *testing.T) {
 }
 
 func TestDecodeNonStrict(t *testing.T) {
-	lenient := func(d *Decoder) { d.Options.Strict = false }
+	lenient := func(d *Decoder) { d.Options.LenientInts = true }
 
 	ok := []struct {
 		input string
@@ -296,7 +296,7 @@ func nestedDicts(n int) string {
 }
 
 func TestDecodeMaxDepth(t *testing.T) {
-	depth := func(n int64) func(*Decoder) { return func(d *Decoder) { d.Options.MaxDepth = n } }
+	depth := func(n int) func(*Decoder) { return func(d *Decoder) { d.Options.MaxDepth = n } }
 
 	tests := []struct {
 		name    string
