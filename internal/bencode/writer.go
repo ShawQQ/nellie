@@ -5,6 +5,7 @@ import (
 	"strconv"
 )
 
+// tipo di supporto per scrivere uno stream di dati byte per byte
 type writer struct {
 	buf     bytes.Buffer
 	scratch [24]byte

@@ -21,6 +21,8 @@ func NewEncoder(w io.Writer) *Encoder {
 	}
 }
 
+// Trasforma uno stream di []BencodeValue nella loro rappresentazione in []byte, se possibile. In caso di errore
+// la conversione viene troncata, e viene ritornato unicamente il codice di errore.
 func Marshal(data []BencodeValue) ([]byte, error) {
 	e := &Encoder{w: newWriter()}
 	err := e.build(data)
@@ -30,6 +32,8 @@ func Marshal(data []BencodeValue) ([]byte, error) {
 	return e.w.bytes(), nil
 }
 
+// codifica lo stream di BencodeValue passato, con le opzioni specificate da Options. Il risultato della
+// codifica si troverà sul writer passato al momento della creazione del Encoder
 func (e *Encoder) Encode(data []BencodeValue) error {
 	if e.err != nil {
 		return e.err

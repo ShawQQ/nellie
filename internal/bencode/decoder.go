@@ -22,6 +22,8 @@ func NewDecoder(r io.Reader) *Decoder {
 	}
 }
 
+// Trasforma uno stream di []byte nella loro rappresentazione bencode, se possibile. In caso di errore
+// la conversione viene troncata, e viene ritornato unicamente il codice di errore.
 func Unmarshal(data []byte) ([]BencodeValue, error) {
 	d := NewDecoder(bytes.NewReader(data))
 	var values []BencodeValue
@@ -37,6 +39,7 @@ func Unmarshal(data []byte) ([]BencodeValue, error) {
 	}
 }
 
+// decodifica lo stream di byte passato al Decoder attuale, con le opzioni specificate da Options.
 func (d *Decoder) Decode() (BencodeValue, error) {
 	if d.err != nil { //evita chiamate su un decoder andato in errore
 		return nil, d.err

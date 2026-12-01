@@ -7,6 +7,7 @@ import (
 	"io"
 )
 
+// tipo di supporto per leggere uno stream di dati byte per byte
 type reader struct {
 	br  *bufio.Reader
 	pos int64
@@ -16,6 +17,7 @@ func newReader(r io.Reader) *reader {
 	return &reader{br: bufio.NewReader(r), pos: 0}
 }
 
+// controlla che lo stream abbia ancora byte da leggere
 func (r *reader) hasMore() (bool, error) {
 	_, err := r.br.Peek(1)
 	switch err {
@@ -28,6 +30,7 @@ func (r *reader) hasMore() (bool, error) {
 	}
 }
 
+// leggi il prossimo byte senza consumarlo
 func (r *reader) peek() (byte, error) {
 	b, err := r.br.Peek(1)
 	if err != nil {
@@ -36,11 +39,13 @@ func (r *reader) peek() (byte, error) {
 	return b[0], nil
 }
 
+// salta il prossimo byte
 func (r *reader) consume() {
 	r.br.Discard(1)
 	r.pos++
 }
 
+// leggi al più max byte dallo stream, finché non viene incontrato un byte con valore until
 func (r *reader) readUntil(until byte, max int) ([]byte, error) {
 	buf, err := r.br.Peek(max + 1)
 	i := bytes.IndexByte(buf, until)
@@ -55,6 +60,7 @@ func (r *reader) readUntil(until byte, max int) ([]byte, error) {
 	return buf[:i], nil
 }
 
+// leggi n byte dallo stream, e ritorna un buffer contenente i valori letti
 func (r *reader) read(n int64) ([]byte, error) {
 	var buf bytes.Buffer
 	read, err := io.CopyN(&buf, r.br, n)
