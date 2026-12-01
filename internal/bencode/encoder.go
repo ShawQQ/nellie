@@ -121,12 +121,13 @@ func (e *Encoder) encodeDictionary(dict BencodeDictionary) error {
 	return nil
 }
 
+// standard bencode richiede le chiavi in ordine lessicografico
 func (e *Encoder) sortDictionaryKeys(dict BencodeDictionary) []string {
 	keys := make([]string, 0, len(dict))
 	for k := range dict {
 		keys = append(keys, k)
 	}
-	slices.Sort(keys) //standard bencode richiede le chiavi in ordine lessicografico
+	slices.Sort(keys)
 	return keys
 }
 
