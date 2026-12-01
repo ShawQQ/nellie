@@ -1,6 +1,7 @@
 package bencode
 
 import (
+	"bytes"
 	"errors"
 	"io"
 	"reflect"
@@ -375,6 +376,133 @@ func TestValidLen(t *testing.T) {
 			t.Errorf("validLen(%q) = true, want false", s)
 		}
 	}
+}
+
+func TestUnmarshal(t *testing.T) {
+	tests := []struct {
+		name  string
+		input string
+		want  []BencodeValue
+	}{
+		{"intero", "i42e", []BencodeValue{BencodeInt(42)}},
+		{"stringa", "4:spam", []BencodeValue{BencodeString("spam")}},
+		{"lista vuota", "le", []BencodeValue{BencodeList{}}},
+		{"dizionario vuoto", "de", []BencodeValue{BencodeDictionary{}}},
+		{"sequenza", "i1e3:foolede", []BencodeValue{
+			BencodeInt(1), BencodeString("foo"), BencodeList{}, BencodeDictionary{},
+		}},
+		{"annidato", "d4:listli1ei2ee3:numi3e4:subdd1:ai1eee", []BencodeValue{BencodeDictionary{
+			"list": BencodeList{BencodeInt(1), BencodeInt(2)},
+			"num":  BencodeInt(3),
+			"subd": BencodeDictionary{"a": BencodeInt(1)},
+		}}},
+		{"stringa binaria", "3:\x00\xff\x01", []BencodeValue{BencodeString("\x00\xff\x01")}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := Unmarshal([]byte(tt.input))
+			if err != nil || !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("got (%#v, %v), want (%#v, nil)", got, err, tt.want)
+			}
+		})
+	}
+}
+
+func TestUnmarshalEmpty(t *testing.T) {
+	for name, in := range map[string][]byte{"nil": nil, "vuoto": {}} {
+		got, err := Unmarshal(in)
+		if err != nil || len(got) != 0 {
+			t.Errorf("%s: got (%#v, %v), want (vuoto, nil)", name, got, err)
+		}
+	}
+}
+
+func TestUnmarshalTruncated(t *testing.T) {
+	for _, in := range []string{"i", "i42", "4:spa", "l", "li1e", "d1:a", "i1e4:sp", "999999999999:abc"} {
+		t.Run(in, func(t *testing.T) {
+			got, err := Unmarshal([]byte(in))
+			if !errors.Is(err, io.ErrUnexpectedEOF) {
+				t.Errorf("err = %v, want io.ErrUnexpectedEOF", err)
+			}
+			if got != nil {
+				t.Errorf("risultato = %#v, want nil", got)
+			}
+		})
+	}
+}
+
+func TestUnmarshalEqualsDecoderLoop(t *testing.T) {
+	const input = "d1:ali1ei-2eee3:foo5:helloi7ele"
+	got, err := Unmarshal([]byte(input))
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := NewDecoder(strings.NewReader(input))
+	var want []BencodeValue
+	for {
+		v, err := d.Decode()
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		want = append(want, v)
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("Unmarshal = %#v, Decoder = %#v", got, want)
+	}
+}
+
+func TestUnmarshalDoesNotShareMemoryWithInput(t *testing.T) {
+	data := []byte("l3:abc3:xyze")
+	want := BencodeList{BencodeString("abc"), BencodeString("xyz")}
+
+	got, err := Unmarshal(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range data { // sovrascrive l'input dopo la decodifica
+		data[i] = 'Z'
+	}
+	if !reflect.DeepEqual(got, []BencodeValue{want}) {
+		t.Errorf("il risultato dipende dall'input: %#v", got)
+	}
+}
+
+func TestUnmarshalDoesNotModifyInput(t *testing.T) {
+	data := []byte("d3:cow3:moo4:spam4:eggse")
+	orig := bytes.Clone(data)
+	if _, err := Unmarshal(data); err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(data, orig) {
+		t.Errorf("input modificato: %q", data)
+	}
+}
+
+// Proprietà: se Unmarshal riesce, Marshal ricostruisce byte per byte l'input
+// (la codifica è canonica); se fallisce, non ritorna risultati parziali.
+func FuzzUnmarshal(f *testing.F) {
+	for _, s := range []string{"", "i42e", "4:spam", "le", "de", "d3:cow3:moo4:spam4:eggse", "i1e3:foolede", "li1e", "i-0e"} {
+		f.Add([]byte(s))
+	}
+	f.Fuzz(func(t *testing.T, data []byte) {
+		values, err := Unmarshal(data)
+		if err != nil {
+			if values != nil {
+				t.Fatalf("risultato non nil con errore: %#v, %v", values, err)
+			}
+			return
+		}
+		out, err := Marshal(values)
+		if err != nil {
+			t.Fatalf("Marshal: %v", err)
+		}
+		if !bytes.Equal(out, data) {
+			t.Fatalf("round-trip diverso:\n in: %q\nout: %q", data, out)
+		}
+	})
 }
 
 func FuzzDecode(f *testing.F) {

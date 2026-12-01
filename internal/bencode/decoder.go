@@ -1,6 +1,7 @@
 package bencode
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"io"
@@ -18,6 +19,21 @@ type Decoder struct {
 func NewDecoder(r io.Reader) *Decoder {
 	return &Decoder{
 		r: newReader(r),
+	}
+}
+
+func Unmarshal(data []byte) ([]BencodeValue, error) {
+	d := NewDecoder(bytes.NewReader(data))
+	var values []BencodeValue
+	for {
+		v, err := d.Decode()
+		if err == io.EOF { // fine pulita: tutti i dati sono stati consumati
+			return values, nil
+		}
+		if err != nil {
+			return nil, err
+		}
+		values = append(values, v)
 	}
 }
 
