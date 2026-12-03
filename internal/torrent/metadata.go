@@ -11,11 +11,11 @@ type TorrentMetadata struct {
 	Info         TorrentInfo           `bencode:"info"`
 	AnnounceList bencode.BencodeList   `bencode:"announce-list"`
 	Comment      bencode.BencodeString `bencode:"comment"`
-	CreateBy     bencode.BencodeString `bencode:"created-by"`
-	CreationDate bencode.BencodeString `bencode:"creation-date"`
+	CreatedBy    bencode.BencodeString `bencode:"created by"`
+	CreationDate bencode.BencodeInt    `bencode:"creation date"`
 	Encoding     bencode.BencodeString `bencode:"encoding"`
 	UrlList      bencode.BencodeList   `bencode:"url-list"`
-	HttpSeeds    bencode.BencodeString `bencode:"httpseeds"`
+	HttpSeeds    bencode.BencodeList   `bencode:"httpseeds"`
 	Nodes        bencode.BencodeList   `bencode:"nodes"`
 	InfoHash     [sha1.Size]byte
 }
@@ -33,5 +33,5 @@ type TorrentInfo struct {
 
 type TorrentInfoFiles struct {
 	Length bencode.BencodeInt
-	Path   bencode.BencodeString
+	Path   []bencode.BencodeString
 }
