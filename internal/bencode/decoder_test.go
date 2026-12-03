@@ -525,3 +525,86 @@ func FuzzDecode(f *testing.F) {
 		}
 	})
 }
+
+// Test specifici per UnmarshalTo
+type testFile struct {
+	Length BencodeInt `bencode:"length"`
+	Path   []string   `bencode:"path"`
+}
+type testDoc struct {
+	Name    string           `bencode:"name"`
+	Size    int              `bencode:"size"`
+	Private bool             `bencode:"private"`
+	Raw     BencodeString    `bencode:"raw"`
+	Files   []testFile       `bencode:"files"`
+	Meta    map[string]int64 `bencode:"meta"`
+	Tags    BencodeList      `bencode:"tags"`
+	Missing *int             `bencode:"missing"` // assente nel dato: deve restare nil
+	NoTag   string           // senza tag: ignorato
+}
+
+var testDocData = strings.Join([]string{
+	"d",
+	"5:extra", "i1e", // chiave sconosciuta: ignorata
+	"5:files", "l",
+	"d", "6:length", "i10e", "4:path", "l", "1:a", "1:b", "e", "e",
+	"d", "6:length", "i20e", "4:path", "l", "1:c", "e", "e",
+	"e",
+	"4:meta", "d", "1:x", "i1e", "1:y", "i2e", "e",
+	"4:name", "5:hello",
+	"7:private", "i1e",
+	"3:raw", "3:abc",
+	"4:size", "i42e",
+	"4:tags", "l", "3:foo", "i7e", "e",
+	"e",
+}, "")
+
+func TestUnmarshalTo(t *testing.T) {
+	var got testDoc
+	if err := UnmarshalTo([]byte(testDocData), &got); err != nil {
+		t.Fatalf("UnmarshalTo error: %v", err)
+	}
+
+	want := testDoc{
+		Name:    "hello",
+		Size:    42,
+		Private: true,
+		Raw:     "abc",
+		Files: []testFile{
+			{Length: 10, Path: []string{"a", "b"}},
+			{Length: 20, Path: []string{"c"}},
+		},
+		Meta: map[string]int64{"x": 1, "y": 2},
+		Tags: BencodeList{BencodeString("foo"), BencodeInt(7)},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got: %+v\nwant: %+v", got, want)
+	}
+}
+
+func TestUnmarshalToErrors(t *testing.T) {
+	var i8 int8
+	var i64 int64
+	var s struct {
+		Name string `bencode:"name"`
+	}
+
+	tests := []struct {
+		name string
+		data string
+		dst  any
+	}{
+		{"dst non puntatore", "i1e", testDoc{}},
+		{"dst nil", "i1e", (*testDoc)(nil)},
+		{"input vuoto", "", &i64},
+		{"tipo non compatibile", "d4:namei1ee", &s},
+		{"overflow int8", "i300e", &i8},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if err := UnmarshalTo([]byte(tc.data), tc.dst); err == nil {
+				t.Errorf("expected %v, received nil", tc.name)
+			}
+		})
+	}
+}
