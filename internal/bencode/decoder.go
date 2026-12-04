@@ -35,6 +35,11 @@ func UnmarshalTo(data []byte, dst any) error {
 	if err != nil {
 		return err
 	}
+	//controlla che non ci sia altro oltre al primo dizionario
+	_, err = d.Decode()
+	if err != io.EOF {
+		return &BencodeUnmarshalError{Msg: "found gargage data after first value"}
+	}
 	return assign(v, rv.Elem())
 }
 
