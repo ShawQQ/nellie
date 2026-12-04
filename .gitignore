@@ -33,6 +33,5 @@ go.work.sum
 # .idea/
 # .vscode/
 
-
-#test files and config
+#test file
 test/
