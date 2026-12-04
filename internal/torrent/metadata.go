@@ -35,3 +35,10 @@ type TorrentInfoFiles struct {
 	Length bencode.BencodeInt
 	Path   []bencode.BencodeString
 }
+
+func ValidateTorrentMetadata(metadata *TorrentMetadata) error {
+	if metadata.Info.Private && metadata.Announce == "" {
+		return &MetadataError{Msg: "private mode set but no tracker found"}
+	}
+	return nil
+}
