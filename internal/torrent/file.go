@@ -20,5 +20,6 @@ func ParseFile(path string) (*TorrentMetadata, error) {
 	if err != nil {
 		return nil, err
 	}
+	result.Info.MultiFile = result.Info.Files != nil
 	return result, nil
 }

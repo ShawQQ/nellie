@@ -21,19 +21,19 @@ type TorrentMetadata struct {
 }
 
 type TorrentInfo struct {
-	PieceLength bencode.BencodeInt
-	Pieces      bencode.BencodeString
-	Name        bencode.BencodeString
+	PieceLength bencode.BencodeInt    `bencode:"piece length"`
+	Pieces      bencode.BencodeString `bencode:"pieces"`
+	Name        bencode.BencodeString `bencode:"name"`
 	MultiFile   bool
-	FileLength  bencode.BencodeInt
-	Files       []TorrentInfoFiles
-	Private     bool
-	MetaVersion int8
+	FileLength  bencode.BencodeInt `bencode:"length"`
+	Files       []TorrentInfoFiles `bencode:"files"`
+	Private     bool               `bencode:"private"`
+	MetaVersion int8               `bencoode:"meta version"`
 }
 
 type TorrentInfoFiles struct {
-	Length bencode.BencodeInt
-	Path   []bencode.BencodeString
+	Length bencode.BencodeInt      `bencode:"length"`
+	Path   []bencode.BencodeString `bencode:"path"`
 }
 
 func ValidateTorrentMetadata(metadata *TorrentMetadata) error {
