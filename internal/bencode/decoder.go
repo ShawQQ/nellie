@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"reflect"
 	"strconv"
 	"strings"
 )
@@ -20,6 +21,112 @@ func NewDecoder(r io.Reader) *Decoder {
 	return &Decoder{
 		r: newReader(r),
 	}
+}
+
+// Decodifica una stringa bencode e salva il risultato in dst.
+// Vengono considerati unicamente i campi marcati con un taag bencode:
+func UnmarshalTo(data []byte, dst any) error {
+	rv := reflect.ValueOf(dst)
+	if rv.Kind() != reflect.Pointer || rv.IsNil() {
+		return &BencodeUnmarshalError{Msg: fmt.Sprintf("unmarshal require a non nil pointer, received %T", dst)}
+	}
+	d := NewDecoder(bytes.NewReader(data))
+	v, err := d.Decode()
+	if err != nil {
+		return err
+	}
+	return assign(v, rv.Elem())
+}
+
+func assign(v BencodeValue, rv reflect.Value) error {
+	if reflect.TypeOf(v).AssignableTo(rv.Type()) {
+		rv.Set(reflect.ValueOf(v))
+		return nil
+	}
+	t := rv.Type()
+	switch rv.Kind() {
+	case reflect.Pointer:
+		if rv.IsNil() {
+			rv.Set(reflect.New(t.Elem()))
+		}
+		return assign(v, rv.Elem())
+	case reflect.Struct:
+		dict, ok := v.(BencodeDictionary)
+		if !ok {
+			return &BencodeUnmarshalError{Msg: ""}
+		}
+		for i := 0; i < t.NumField(); i++ {
+			f := t.Field(i)
+			name, ok := f.Tag.Lookup("bencode")
+			if !ok || name == "" { //ignora campi non marcati come bencode
+				continue
+			}
+			item, found := dict[name]
+			if !found { //ignora chiavi non trovate
+				continue
+			}
+			err := assign(item, rv.Field(i))
+			if err != nil {
+				return err
+			}
+		}
+		return nil
+	case reflect.Map:
+		dict, ok := v.(BencodeDictionary)
+		if !ok || t.Key().Kind() != reflect.String {
+			return &BencodeUnmarshalError{Msg: ""}
+		}
+		m := reflect.MakeMapWithSize(t, len(dict))
+		for k, item := range dict {
+			elem := reflect.New(t.Elem()).Elem()
+			err := assign(item, elem)
+			if err != nil {
+				return err
+			}
+			m.SetMapIndex(reflect.ValueOf(k).Convert(t.Key()), elem)
+		}
+		rv.Set(m)
+		return nil
+	case reflect.Slice:
+		l, ok := v.(BencodeList)
+		if !ok {
+			return &BencodeUnmarshalError{Msg: ""}
+		}
+		s := reflect.MakeSlice(t, len(l), len(l))
+		for i, item := range l {
+			err := assign(item, s.Index(i))
+			if err != nil {
+				return err
+			}
+		}
+		rv.Set(s)
+		return nil
+	case reflect.String:
+		s, ok := v.(BencodeString)
+		if !ok {
+			return &BencodeUnmarshalError{Msg: ""}
+		}
+		rv.SetString(string(s))
+		return nil
+	case reflect.Bool:
+		n, ok := v.(BencodeInt)
+		if !ok {
+			return &BencodeUnmarshalError{Msg: ""}
+		}
+		rv.SetBool(n == 1)
+		return nil
+	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
+		n, ok := v.(BencodeInt)
+		if !ok {
+			return &BencodeUnmarshalError{Msg: ""}
+		}
+		if rv.OverflowInt(int64(n)) {
+			return &BencodeUnmarshalError{Msg: ""}
+		}
+		rv.SetInt(int64(n))
+		return nil
+	}
+	return &BencodeUnmarshalError{Msg: ""}
 }
 
 // Trasforma uno stream di []byte nella loro rappresentazione bencode, se possibile. In caso di errore
