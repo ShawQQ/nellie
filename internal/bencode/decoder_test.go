@@ -43,26 +43,26 @@ func TestDecodeValid(t *testing.T) {
 		{"stringa multibyte", "6:àèì", BencodeString("àèì")}, // 3 rune x 2 byte
 
 		// liste
-		{"lista vuota", "le", BencodeList{}},
-		{"lista mista", "l4:spami42ee", BencodeList{BencodeString("spam"), BencodeInt(42)}},
-		{"liste annidate", "ll0:ei1ee", BencodeList{
-			BencodeList{BencodeString("")},
+		{"lista vuota", "le", BencodeList[BencodeValue]{}},
+		{"lista mista", "l4:spami42ee", BencodeList[BencodeValue]{BencodeString("spam"), BencodeInt(42)}},
+		{"liste annidate", "ll0:ei1ee", BencodeList[BencodeValue]{
+			BencodeList[BencodeValue]{BencodeString("")},
 			BencodeInt(1),
 		}},
-		{"lista di liste vuote", "llelee", BencodeList{BencodeList{}, BencodeList{}}},
+		{"lista di liste vuote", "llelee", BencodeList[BencodeValue]{BencodeList[BencodeValue]{}, BencodeList[BencodeValue]{}}},
 
 		// dizionari
-		{"dizionario vuoto", "de", BencodeDictionary{}},
-		{"dizionario", "d3:cow3:moo4:spam4:eggse", BencodeDictionary{
+		{"dizionario vuoto", "de", BencodeDictionary[BencodeValue]{}},
+		{"dizionario", "d3:cow3:moo4:spam4:eggse", BencodeDictionary[BencodeValue]{
 			"cow":  BencodeString("moo"),
 			"spam": BencodeString("eggs"),
 		}},
-		{"dizionario annidato", "d4:listli1ei2ee3:numi3e4:subdd1:ai1eee", BencodeDictionary{
-			"list": BencodeList{BencodeInt(1), BencodeInt(2)},
+		{"dizionario annidato", "d4:listli1ei2ee3:numi3e4:subdd1:ai1eee", BencodeDictionary[BencodeValue]{
+			"list": BencodeList[BencodeValue]{BencodeInt(1), BencodeInt(2)},
 			"num":  BencodeInt(3),
-			"subd": BencodeDictionary{"a": BencodeInt(1)},
+			"subd": BencodeDictionary[BencodeValue]{"a": BencodeInt(1)},
 		}},
-		{"chiave stringa vuota", "d0:i1ee", BencodeDictionary{"": BencodeInt(1)}},
+		{"chiave stringa vuota", "d0:i1ee", BencodeDictionary[BencodeValue]{"": BencodeInt(1)}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -171,8 +171,8 @@ func TestDecodeStream(t *testing.T) {
 	want := []BencodeValue{
 		BencodeInt(1),
 		BencodeString("foo"),
-		BencodeList{},
-		BencodeDictionary{},
+		BencodeList[BencodeValue]{},
+		BencodeDictionary[BencodeValue]{},
 	}
 	for i, w := range want {
 		got, err := d.Decode()
@@ -386,15 +386,15 @@ func TestUnmarshal(t *testing.T) {
 	}{
 		{"intero", "i42e", []BencodeValue{BencodeInt(42)}},
 		{"stringa", "4:spam", []BencodeValue{BencodeString("spam")}},
-		{"lista vuota", "le", []BencodeValue{BencodeList{}}},
-		{"dizionario vuoto", "de", []BencodeValue{BencodeDictionary{}}},
+		{"lista vuota", "le", []BencodeValue{BencodeList[BencodeValue]{}}},
+		{"dizionario vuoto", "de", []BencodeValue{BencodeDictionary[BencodeValue]{}}},
 		{"sequenza", "i1e3:foolede", []BencodeValue{
-			BencodeInt(1), BencodeString("foo"), BencodeList{}, BencodeDictionary{},
+			BencodeInt(1), BencodeString("foo"), BencodeList[BencodeValue]{}, BencodeDictionary[BencodeValue]{},
 		}},
-		{"annidato", "d4:listli1ei2ee3:numi3e4:subdd1:ai1eee", []BencodeValue{BencodeDictionary{
-			"list": BencodeList{BencodeInt(1), BencodeInt(2)},
+		{"annidato", "d4:listli1ei2ee3:numi3e4:subdd1:ai1eee", []BencodeValue{BencodeDictionary[BencodeValue]{
+			"list": BencodeList[BencodeValue]{BencodeInt(1), BencodeInt(2)},
 			"num":  BencodeInt(3),
-			"subd": BencodeDictionary{"a": BencodeInt(1)},
+			"subd": BencodeDictionary[BencodeValue]{"a": BencodeInt(1)},
 		}}},
 		{"stringa binaria", "3:\x00\xff\x01", []BencodeValue{BencodeString("\x00\xff\x01")}},
 	}
@@ -456,7 +456,7 @@ func TestUnmarshalEqualsDecoderLoop(t *testing.T) {
 
 func TestUnmarshalDoesNotShareMemoryWithInput(t *testing.T) {
 	data := []byte("l3:abc3:xyze")
-	want := BencodeList{BencodeString("abc"), BencodeString("xyz")}
+	want := BencodeList[BencodeValue]{BencodeString("abc"), BencodeString("xyz")}
 
 	got, err := Unmarshal(data)
 	if err != nil {
@@ -532,15 +532,15 @@ type testFile struct {
 	Path   []string   `bencode:"path"`
 }
 type testDoc struct {
-	Name    string           `bencode:"name"`
-	Size    int              `bencode:"size"`
-	Private bool             `bencode:"private"`
-	Raw     BencodeString    `bencode:"raw"`
-	Files   []testFile       `bencode:"files"`
-	Meta    map[string]int64 `bencode:"meta"`
-	Tags    BencodeList      `bencode:"tags"`
-	Missing *int             `bencode:"missing"` // assente nel dato: deve restare nil
-	NoTag   string           // senza tag: ignorato
+	Name    string                    `bencode:"name"`
+	Size    int                       `bencode:"size"`
+	Private bool                      `bencode:"private"`
+	Raw     BencodeString             `bencode:"raw"`
+	Files   []testFile                `bencode:"files"`
+	Meta    map[string]int64          `bencode:"meta"`
+	Tags    BencodeList[BencodeValue] `bencode:"tags"`
+	Missing *int                      `bencode:"missing"` // assente nel dato: deve restare nil
+	NoTag   string                    // senza tag: ignorato
 }
 
 var testDocData = strings.Join([]string{
@@ -575,7 +575,7 @@ func TestUnmarshalTo(t *testing.T) {
 			{Length: 20, Path: []string{"c"}},
 		},
 		Meta: map[string]int64{"x": 1, "y": 2},
-		Tags: BencodeList{BencodeString("foo"), BencodeInt(7)},
+		Tags: BencodeList[BencodeValue]{BencodeString("foo"), BencodeInt(7)},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got: %+v\nwant: %+v", got, want)

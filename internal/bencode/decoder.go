@@ -51,7 +51,7 @@ func assign(v BencodeValue, rv reflect.Value) error {
 		}
 		return assign(v, rv.Elem())
 	case reflect.Struct:
-		dict, ok := v.(BencodeDictionary)
+		dict, ok := v.(BencodeDictionary[BencodeValue])
 		if !ok {
 			return &BencodeUnmarshalError{Msg: ""}
 		}
@@ -72,7 +72,7 @@ func assign(v BencodeValue, rv reflect.Value) error {
 		}
 		return nil
 	case reflect.Map:
-		dict, ok := v.(BencodeDictionary)
+		dict, ok := v.(BencodeDictionary[BencodeValue])
 		if !ok || t.Key().Kind() != reflect.String {
 			return &BencodeUnmarshalError{Msg: ""}
 		}
@@ -88,7 +88,7 @@ func assign(v BencodeValue, rv reflect.Value) error {
 		rv.Set(m)
 		return nil
 	case reflect.Slice:
-		l, ok := v.(BencodeList)
+		l, ok := v.(BencodeList[BencodeValue])
 		if !ok {
 			return &BencodeUnmarshalError{Msg: ""}
 		}
@@ -276,13 +276,13 @@ func validInt(s string) bool {
 	return true
 }
 
-func (d *Decoder) decodeList() (BencodeList, error) {
+func (d *Decoder) decodeList() (BencodeList[BencodeValue], error) {
 	err := d.enter()
 	if err != nil {
 		return nil, err
 	}
 	d.r.consume() // rimuovi 'l'
-	list := BencodeList{}
+	list := BencodeList[BencodeValue]{}
 	var lastErr error
 	lastErr = nil
 	for {
@@ -309,13 +309,13 @@ func (d *Decoder) decodeList() (BencodeList, error) {
 	return list, lastErr
 }
 
-func (d *Decoder) decodeDictionary() (BencodeDictionary, error) {
+func (d *Decoder) decodeDictionary() (BencodeDictionary[BencodeValue], error) {
 	err := d.enter()
 	if err != nil {
 		return nil, err
 	}
 	d.r.consume() //rimuovi 'd'
-	dict := make(BencodeDictionary)
+	dict := make(BencodeDictionary[BencodeValue])
 	var prevKey BencodeString //ultima chiave trovata
 	var lastErr error
 	lastErr = nil

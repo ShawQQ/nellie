@@ -70,7 +70,7 @@ func maxDepth(n int) func(*Encoder) { return func(e *Encoder) { e.Options.MaxDep
 func encodeNestedLists(n int) BencodeValue {
 	var v BencodeValue = BencodeInt(1)
 	for i := 0; i < n; i++ {
-		v = BencodeList{v}
+		v = BencodeList[BencodeValue]{v}
 	}
 	return v
 }
@@ -78,7 +78,7 @@ func encodeNestedLists(n int) BencodeValue {
 func encodeNestedDicts(n int) BencodeValue {
 	var v BencodeValue = BencodeInt(1)
 	for i := 0; i < n; i++ {
-		v = BencodeDictionary{"a": v}
+		v = BencodeDictionary[BencodeValue]{"a": v}
 	}
 	return v
 }
@@ -99,17 +99,17 @@ func TestEncodeValid(t *testing.T) {
 		{"stringa binaria", BencodeString("\x00\xff\x01"), "3:\x00\xff\x01"},
 		{"stringa multibyte", BencodeString("àèì"), "6:àèì"}, // lunghezza in byte, non in rune
 		{"stringa di 10 byte", BencodeString("0123456789"), "10:0123456789"},
-		{"lista vuota", BencodeList{}, "le"},
-		{"lista nil", BencodeList(nil), "le"},
-		{"lista mista", BencodeList{BencodeString("spam"), BencodeInt(42)}, "l4:spami42ee"},
-		{"liste annidate", BencodeList{BencodeList{BencodeString("")}, BencodeInt(1)}, "ll0:ei1ee"},
-		{"dizionario vuoto", BencodeDictionary{}, "de"},
-		{"dizionario nil", BencodeDictionary(nil), "de"},
-		{"chiave stringa vuota", BencodeDictionary{"": BencodeInt(1)}, "d0:i1ee"},
-		{"dizionario annidato", BencodeDictionary{
-			"subd": BencodeDictionary{"a": BencodeInt(1)},
+		{"lista vuota", BencodeList[BencodeValue]{}, "le"},
+		{"lista nil", BencodeList[BencodeValue](nil), "le"},
+		{"lista mista", BencodeList[BencodeValue]{BencodeString("spam"), BencodeInt(42)}, "l4:spami42ee"},
+		{"liste annidate", BencodeList[BencodeValue]{BencodeList[BencodeValue]{BencodeString("")}, BencodeInt(1)}, "ll0:ei1ee"},
+		{"dizionario vuoto", BencodeDictionary[BencodeValue]{}, "de"},
+		{"dizionario nil", BencodeDictionary[BencodeValue](nil), "de"},
+		{"chiave stringa vuota", BencodeDictionary[BencodeValue]{"": BencodeInt(1)}, "d0:i1ee"},
+		{"dizionario annidato", BencodeDictionary[BencodeValue]{
+			"subd": BencodeDictionary[BencodeValue]{"a": BencodeInt(1)},
 			"num":  BencodeInt(3),
-			"list": BencodeList{BencodeInt(1), BencodeInt(2)},
+			"list": BencodeList[BencodeValue]{BencodeInt(1), BencodeInt(2)},
 		}, "d4:listli1ei2ee3:numi3e4:subdd1:ai1eee"},
 	}
 	for _, tt := range tests {
@@ -125,7 +125,7 @@ func TestEncodeValid(t *testing.T) {
 func TestEncodeDictionaryKeysSortedByBytes(t *testing.T) {
 	// Ordine sui byte, non alfabetico: le maiuscole precedono le minuscole
 	// e "a" precede "aa". Ripetuto per smascherare l'ordine casuale delle map.
-	dict := BencodeDictionary{
+	dict := BencodeDictionary[BencodeValue]{
 		"b": BencodeInt(1), "aa": BencodeInt(2), "B": BencodeInt(3), "a": BencodeInt(4), "": BencodeInt(5),
 	}
 	want := "d0:i5e1:Bi3e1:ai4e2:aai2e1:bi1ee"
@@ -138,16 +138,16 @@ func TestEncodeDictionaryKeysSortedByBytes(t *testing.T) {
 
 func TestEncodeSharedSubstructuresAreNotCycles(t *testing.T) {
 	// lo stesso valore usato più volte (un DAG) non è un ciclo e va codificato ogni volta
-	x := BencodeList{BencodeInt(1)}
-	got, err := encodeAll(t, nil, BencodeList{x, x})
+	x := BencodeList[BencodeValue]{BencodeInt(1)}
+	got, err := encodeAll(t, nil, BencodeList[BencodeValue]{x, x})
 	if err != nil || got != "lli1eeli1eee" {
 		t.Errorf("got (%q, %v), want lli1eeli1eee", got, err)
 	}
 
 	// 10 livelli con due riferimenti allo stesso livello inferiore: 2^12-2 byte
-	var v BencodeValue = BencodeList{}
+	var v BencodeValue = BencodeList[BencodeValue]{}
 	for i := 0; i < 10; i++ {
-		v = BencodeList{v, v}
+		v = BencodeList[BencodeValue]{v, v}
 	}
 	if got, err := encodeAll(t, nil, v); err != nil || len(got) != 4094 {
 		t.Errorf("DAG: len = %d err = %v, want 4094 e nil", len(got), err)
@@ -155,7 +155,7 @@ func TestEncodeSharedSubstructuresAreNotCycles(t *testing.T) {
 }
 
 func TestEncodeSequenceAndEmpty(t *testing.T) {
-	if got, err := encodeAll(t, nil, BencodeInt(1), BencodeString("foo"), BencodeList{}); err != nil || got != "i1e3:foole" {
+	if got, err := encodeAll(t, nil, BencodeInt(1), BencodeString("foo"), BencodeList[BencodeValue]{}); err != nil || got != "i1e3:foole" {
 		t.Errorf("got (%q, %v), want i1e3:foole", got, err)
 	}
 	if got, err := encodeAll(t, nil); err != nil || got != "" {
@@ -168,7 +168,7 @@ func TestEncodeAppendsToStream(t *testing.T) {
 	// corta, non deve contenere residui del buffer riutilizzato
 	var out bytes.Buffer
 	e := NewEncoder(&out)
-	for _, v := range []BencodeValue{BencodeString("una stringa piuttosto lunga"), BencodeInt(2), BencodeList{}} {
+	for _, v := range []BencodeValue{BencodeString("una stringa piuttosto lunga"), BencodeInt(2), BencodeList[BencodeValue]{}} {
 		if err := e.Encode([]BencodeValue{v}); err != nil {
 			t.Fatal(err)
 		}
@@ -222,9 +222,9 @@ func TestEncodeNilValue(t *testing.T) {
 		wantPos int
 	}{
 		{"nil al top level", nil, 0},
-		{"nil in lista", BencodeList{BencodeInt(1), nil}, 4},                   // "li1e"
-		{"nil in dizionario", BencodeDictionary{"a": nil}, 4},                  // "d1:a"
-		{"nil annidato", BencodeList{BencodeList{BencodeString("x"), nil}}, 5}, // "ll1:x"
+		{"nil in lista", BencodeList[BencodeValue]{BencodeInt(1), nil}, 4},                                 // "li1e"
+		{"nil in dizionario", BencodeDictionary[BencodeValue]{"a": nil}, 4},                                // "d1:a"
+		{"nil annidato", BencodeList[BencodeValue]{BencodeList[BencodeValue]{BencodeString("x"), nil}}, 5}, // "ll1:x"
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -246,7 +246,7 @@ func TestEncodePosIsPerCall(t *testing.T) {
 	if err := e.Encode([]BencodeValue{BencodeString("a long first value")}); err != nil {
 		t.Fatal(err)
 	}
-	err := e.Encode([]BencodeValue{BencodeList{nil}}) // "l" poi il nil
+	err := e.Encode([]BencodeValue{BencodeList[BencodeValue]{nil}}) // "l" poi il nil
 	var ee *BencodeEncodeError
 	if !errors.As(err, &ee) || ee.Pos != 1 {
 		t.Errorf("err = %v, want *BencodeEncodeError con Pos 1", err)
@@ -280,9 +280,9 @@ func TestEncodeMaxDepth(t *testing.T) {
 	}
 
 	// fratelli: la profondità deve tornare indietro con leave()
-	siblings := BencodeList{}
+	siblings := BencodeList[BencodeValue]{}
 	for i := 0; i < 5; i++ {
-		siblings = append(siblings, BencodeList{}, BencodeDictionary{})
+		siblings = append(siblings, BencodeList[BencodeValue]{}, BencodeDictionary[BencodeValue]{})
 	}
 	if _, err := encodeAll(t, maxDepth(2), siblings); err != nil {
 		t.Errorf("fratelli: %v", err)
@@ -301,7 +301,7 @@ func TestEncodeMaxDepth(t *testing.T) {
 
 func TestEncodeMaxDepthZeroValueUsesDefault(t *testing.T) {
 	// EncoderOptions{} deve proteggere comunque dai cicli
-	cyclic := BencodeList{nil}
+	cyclic := BencodeList[BencodeValue]{nil}
 	cyclic[0] = cyclic
 	var ee *BencodeEncodeError
 	if _, err := encodeAll(t, func(e *Encoder) { e.Options = EncoderOptions{} }, cyclic); !errors.As(err, &ee) {
@@ -310,9 +310,9 @@ func TestEncodeMaxDepthZeroValueUsesDefault(t *testing.T) {
 }
 
 func TestEncodeCyclicStructureTerminates(t *testing.T) {
-	list := BencodeList{nil}
+	list := BencodeList[BencodeValue]{nil}
 	list[0] = list
-	dict := BencodeDictionary{}
+	dict := BencodeDictionary[BencodeValue]{}
 	dict["a"] = dict
 
 	for name, v := range map[string]BencodeValue{"lista": list, "dizionario": dict} {
@@ -328,10 +328,10 @@ func TestEncodeFailureWritesNothing(t *testing.T) {
 	// un errore di codifica non lascia output parziale, nemmeno quando i valori
 	// precedenti sono molto più grandi di qualsiasi buffer
 	big := BencodeString(strings.Repeat("x", 100_000))
-	cyclic := BencodeList{nil}
+	cyclic := BencodeList[BencodeValue]{nil}
 	cyclic[0] = cyclic
 	tests := map[string][]BencodeValue{
-		"nil":        {big, BencodeInt(1), BencodeList{nil}},
+		"nil":        {big, BencodeInt(1), BencodeList[BencodeValue]{nil}},
 		"profondità": {big, encodeNestedLists(3)},
 		"ciclo":      {big, cyclic},
 	}
@@ -421,7 +421,7 @@ func TestEncodeErrorType(t *testing.T) {
 
 func TestMarshal(t *testing.T) {
 	t.Run("valori in sequenza", func(t *testing.T) {
-		out, err := Marshal([]BencodeValue{BencodeInt(1), BencodeString("foo"), BencodeList{}})
+		out, err := Marshal([]BencodeValue{BencodeInt(1), BencodeString("foo"), BencodeList[BencodeValue]{}})
 		if err != nil || string(out) != "i1e3:foole" {
 			t.Errorf("got (%q, %v), want (\"i1e3:foole\", nil)", out, err)
 		}
@@ -433,7 +433,7 @@ func TestMarshal(t *testing.T) {
 		}
 	})
 	t.Run("errore: nessun output", func(t *testing.T) {
-		out, err := Marshal([]BencodeValue{BencodeInt(1), BencodeList{nil}})
+		out, err := Marshal([]BencodeValue{BencodeInt(1), BencodeList[BencodeValue]{nil}})
 		var ee *BencodeEncodeError
 		if !errors.As(err, &ee) {
 			t.Fatalf("err = %v, want *BencodeEncodeError", err)
@@ -452,7 +452,7 @@ func TestMarshal(t *testing.T) {
 		}
 	})
 	t.Run("uguale all'output dell'Encoder", func(t *testing.T) {
-		v := BencodeDictionary{"a": BencodeList{BencodeInt(1), BencodeString("x")}, "b": BencodeInt(-3)}
+		v := BencodeDictionary[BencodeValue]{"a": BencodeList[BencodeValue]{BencodeInt(1), BencodeString("x")}, "b": BencodeInt(-3)}
 		want, _ := encodeAll(t, nil, v)
 		got, err := Marshal([]BencodeValue{v})
 		if err != nil || string(got) != want {
@@ -473,13 +473,13 @@ func TestRoundTrip(t *testing.T) {
 	values := []BencodeValue{
 		BencodeInt(-7),
 		BencodeString("\x00binary\xff"),
-		BencodeList{BencodeList{}, BencodeDictionary{}, BencodeString("")},
-		BencodeDictionary{
+		BencodeList[BencodeValue]{BencodeList[BencodeValue]{}, BencodeDictionary[BencodeValue]{}, BencodeString("")},
+		BencodeDictionary[BencodeValue]{
 			"announce": BencodeString("http://t/"),
-			"info": BencodeDictionary{
+			"info": BencodeDictionary[BencodeValue]{
 				"length": BencodeInt(1 << 40),
 				"name":   BencodeString("file"),
-				"files":  BencodeList{BencodeInt(1), BencodeInt(2)},
+				"files":  BencodeList[BencodeValue]{BencodeInt(1), BencodeInt(2)},
 			},
 		},
 	}
