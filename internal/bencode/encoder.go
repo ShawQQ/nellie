@@ -67,9 +67,9 @@ func (e *Encoder) encodeValue(v BencodeValue) error {
 		e.encodeInt(t)
 	case BencodeString:
 		e.encodeString(t)
-	case BencodeList:
+	case BencodeList[BencodeValue]:
 		return e.encodeList(t)
-	case BencodeDictionary:
+	case BencodeDictionary[BencodeValue]:
 		return e.encodeDictionary(t)
 	default:
 		return &BencodeEncodeError{Msg: fmt.Sprintf("Invalid type %T", t), Pos: int(e.w.pos())}
@@ -89,7 +89,7 @@ func (e *Encoder) encodeString(v BencodeString) {
 	e.w.writeString(string(v))
 }
 
-func (e *Encoder) encodeList(list BencodeList) error {
+func (e *Encoder) encodeList(list BencodeList[BencodeValue]) error {
 	err := e.enter()
 	if err != nil {
 		return err
@@ -106,7 +106,7 @@ func (e *Encoder) encodeList(list BencodeList) error {
 	return nil
 }
 
-func (e *Encoder) encodeDictionary(dict BencodeDictionary) error {
+func (e *Encoder) encodeDictionary(dict BencodeDictionary[BencodeValue]) error {
 	err := e.enter()
 	if err != nil {
 		return err
@@ -126,7 +126,7 @@ func (e *Encoder) encodeDictionary(dict BencodeDictionary) error {
 }
 
 // standard bencode richiede le chiavi in ordine lessicografico
-func (e *Encoder) sortDictionaryKeys(dict BencodeDictionary) []string {
+func (e *Encoder) sortDictionaryKeys(dict BencodeDictionary[BencodeValue]) []string {
 	keys := make([]string, 0, len(dict))
 	for k := range dict {
 		keys = append(keys, k)
