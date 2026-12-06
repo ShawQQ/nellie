@@ -21,6 +21,7 @@ type TorrentMetadata struct {
 	HttpSeeds    bencode.BencodeList[bencode.BencodeString]                      `bencode:"httpseeds"`
 	Nodes        bencode.BencodeList[bencode.BencodeString]                      `bencode:"nodes"`
 	InfoHash     [sha1.Size]byte
+	TotalSize    uint64
 }
 
 type TorrentInfo struct {
@@ -47,10 +48,11 @@ func ValidateTorrentMetadata(metadata *TorrentMetadata) error {
 	if metadata.Info.Private && !hasTracker(metadata) {
 		return &MetadataError{Msg: "private mode set but no tracker found"}
 	}
-	err := validateInfo(&metadata.Info)
+	total, err := validateInfo(&metadata.Info)
 	if err != nil {
 		return err
 	}
+	metadata.TotalSize = total
 	return nil
 }
 
@@ -68,25 +70,29 @@ func hasTracker(m *TorrentMetadata) bool {
 	return false
 }
 
-func validateInfo(info *TorrentInfo) error {
+func validateInfo(info *TorrentInfo) (uint64, error) {
 	err := validateMetaVersion(info)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	if !validName(info.Name) {
-		return &MetadataError{Msg: fmt.Sprintf("%s is not a valid path", info.Name)}
+		return 0, &MetadataError{Msg: fmt.Sprintf("%s is not a valid path", info.Name)}
 	}
 	if info.PieceLength <= 0 || info.PieceLength > maxPieceLength {
-		return &MetadataError{Msg: fmt.Sprintf("piece length %d is not valid", info.PieceLength)}
+		return 0, &MetadataError{Msg: fmt.Sprintf("piece length %d is not valid", info.PieceLength)}
 	}
 	if len(info.Pieces)%sha1.Size != 0 {
-		return &MetadataError{Msg: fmt.Sprintf("found %d piece, not a multiple of %d", len(info.Pieces), sha1.Size)}
+		return 0, &MetadataError{Msg: fmt.Sprintf("found %d piece, not a multiple of %d", len(info.Pieces), sha1.Size)}
 	}
 	total, err := validateContents(info)
 	if err != nil {
-		return err
+		return 0, err
 	}
-	return validatePiece(info, total)
+	err = validatePiece(info, total)
+	if err != nil {
+		return 0, err
+	}
+	return total, nil
 }
 
 func validateMetaVersion(info *TorrentInfo) error {
