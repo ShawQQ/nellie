@@ -27,9 +27,9 @@ type Tracker interface {
 }
 
 var trackerFactories = map[string]func(announce string) (Tracker, error){
-	"http":   NewHTTPTrackerFromURL,
-	"https:": NewHTTPTrackerFromURL,
-	"udp":    nil,
+	"http":  NewHTTPTrackerFromURL,
+	"https": NewHTTPTrackerFromURL,
+	"udp":   nil,
 }
 
 func NewTracker(announce string) (Tracker, error) {
