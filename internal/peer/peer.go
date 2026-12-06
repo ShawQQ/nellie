@@ -69,7 +69,12 @@ func decodePeerDicts(l bencode.BencodeList[bencode.BencodeValue]) ([]Peer, error
 			errs = append(errs, &PeerError{Msg: fmt.Sprintf("invalid IP address found in peer, %s", err)})
 			continue
 		}
-		peers = append(peers, Peer{IP: IP.Unmap(), Port: uint16(port)})
+		peer := Peer{IP: IP.Unmap(), Port: uint16(port)}
+		id, ok := d["peer id"].(bencode.BencodeString)
+		if ok {
+			copy(peer.PeerId[:], id)
+		}
+		peers = append(peers, peer)
 	}
 	if len(peers) == 0 { //nessun peer valido trovato, ritorna errore
 		return nil, errors.Join(errs...)
