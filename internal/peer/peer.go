@@ -1,6 +1,7 @@
 package peer
 
 import (
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"net"
@@ -8,6 +9,7 @@ import (
 	"strconv"
 
 	"github.com/ShawQQ/nellie/internal/bencode"
+	ip "github.com/ShawQQ/nellie/internal/net"
 )
 
 const (
@@ -16,28 +18,28 @@ const (
 
 type Peer struct {
 	PeerId [PeerIdLenght]byte
-	Ip     netip.Addr
+	IP     netip.Addr
 	Port   uint16
 }
 
 func (p *Peer) String() string {
-	return net.JoinHostPort(p.Ip.String(), strconv.FormatUint(uint64(p.Port), 10))
+	return net.JoinHostPort(p.IP.String(), strconv.FormatUint(uint64(p.Port), 10))
 }
 
 func (p *Peer) Validate() error {
-	if !p.Ip.IsValid() {
-		return &PeerError{Msg: fmt.Sprintf("peer %v has no valid ip, found %s", p.PeerId, p.Ip)}
+	if !p.IP.IsValid() {
+		return &PeerError{Msg: fmt.Sprintf("peer %v has no valid IP, found %s", p.PeerId, p.IP)}
 	}
-	if p.Ip.IsUnspecified() {
-		return &PeerError{Msg: fmt.Sprintf("peer %v ip is unspecified, found %s", p.PeerId, p.Ip)}
+	if p.IP.IsUnspecified() {
+		return &PeerError{Msg: fmt.Sprintf("peer %v IP is unspecified, found %s", p.PeerId, p.IP)}
 	}
 	return nil
 }
 
-func DecodePeers(v bencode.BencodeValue) ([]Peer, error) {
+func DecodePeers(v bencode.BencodeValue, family ip.IPFamily) ([]Peer, error) {
 	switch p := v.(type) {
 	case bencode.BencodeString:
-		return decodeCompactPeers([]byte(p))
+		return decodeCompactPeers([]byte(p), family)
 	case bencode.BencodeList[bencode.BencodeValue]:
 		return decodePeerDicts(p)
 	default:
@@ -46,15 +48,15 @@ func DecodePeers(v bencode.BencodeValue) ([]Peer, error) {
 }
 
 func decodePeerDicts(l bencode.BencodeList[bencode.BencodeValue]) ([]Peer, error) {
-	peers := make([]Peer, 0, 0)
-	errs := make([]error, 0, 0)
+	peers := make([]Peer, 0)
+	errs := make([]error, 0)
 	for _, item := range l {
 		d, ok := item.(bencode.BencodeDictionary[bencode.BencodeValue])
 		if !ok {
 			errs = append(errs, &PeerError{Msg: fmt.Sprintf("malformed peer info dictionary, found %v", d)})
 			continue
 		}
-		ipStr, ok := d["ip"].(bencode.BencodeString)
+		IPStr, ok := d["IP"].(bencode.BencodeString)
 		if !ok {
 			continue
 		}
@@ -62,12 +64,12 @@ func decodePeerDicts(l bencode.BencodeList[bencode.BencodeValue]) ([]Peer, error
 		if !ok {
 			continue
 		}
-		ip, err := netip.ParseAddr(string(ipStr))
+		IP, err := netip.ParseAddr(string(IPStr))
 		if err != nil {
-			errs = append(errs, &PeerError{Msg: fmt.Sprintf("invalid ip address found in peer, %s", err)})
+			errs = append(errs, &PeerError{Msg: fmt.Sprintf("invalid IP address found in peer, %s", err)})
 			continue
 		}
-		peers = append(peers, Peer{Ip: ip.Unmap(), Port: uint16(port)})
+		peers = append(peers, Peer{IP: IP.Unmap(), Port: uint16(port)})
 	}
 	if len(peers) == 0 { //nessun peer valido trovato, ritorna errore
 		return nil, errors.Join(errs...)
@@ -75,6 +77,30 @@ func decodePeerDicts(l bencode.BencodeList[bencode.BencodeValue]) ([]Peer, error
 	return peers, nil
 }
 
-func decodeCompactPeers(data []byte) ([]Peer, error) {
-	return nil, nil
+func decodeCompactPeers(data []byte, family ip.IPFamily) ([]Peer, error) {
+	addrSize := family.AddrSize()
+	if addrSize == 0 {
+		return nil, &PeerError{Msg: "unsupported ip family"}
+	}
+	entrySize := addrSize + 2 //ip + port size
+	if len(data)%entrySize != 0 {
+		return nil, &PeerError{Msg: fmt.Sprintf("compact peers length %d is invalid, expected multiple of %d", len(data), entrySize)}
+	}
+	peers := make([]Peer, 0)
+	errs := make([]error, 0)
+	for entry := data; len(entry) > 0; entry = entry[entrySize:] {
+		peerIp, ok := netip.AddrFromSlice(entry[:addrSize])
+		if !ok {
+			errs = append(errs, &PeerError{Msg: fmt.Sprintf("invalid IP address found in peer, %s", peerIp)})
+			continue
+		}
+		peers = append(peers, Peer{
+			IP:   peerIp,
+			Port: binary.BigEndian.Uint16(entry[addrSize:entrySize]),
+		})
+	}
+	if len(peers) == 0 {
+		return nil, errors.Join(errs...)
+	}
+	return peers, nil
 }
