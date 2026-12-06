@@ -108,7 +108,7 @@ func (t *HTTPTracker) announceURL(req *TrackerRequest) (string, error) {
 		"left=" + url.QueryEscape(string(req.Left)),
 		"compact=1",
 	}
-	ev := convertRequestEvent(req.Event)
+	ev := convertRequestEventToHTTP(req.Event)
 	if ev != "" {
 		params = append(params, "event="+ev)
 	}
@@ -122,7 +122,7 @@ func (t *HTTPTracker) announceURL(req *TrackerRequest) (string, error) {
 	return query, nil
 }
 
-func convertRequestEvent(e TrackerEvent) string {
+func convertRequestEventToHTTP(e TrackerEvent) string {
 	switch e {
 	case EventCompleted:
 		return "completed"
