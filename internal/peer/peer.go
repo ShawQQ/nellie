@@ -56,7 +56,7 @@ func decodePeerDicts(l bencode.BencodeList[bencode.BencodeValue]) ([]Peer, error
 			errs = append(errs, &PeerError{Msg: fmt.Sprintf("malformed peer info dictionary, found %v", d)})
 			continue
 		}
-		IPStr, ok := d["IP"].(bencode.BencodeString)
+		IPStr, ok := d["ip"].(bencode.BencodeString)
 		if !ok {
 			continue
 		}
