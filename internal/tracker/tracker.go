@@ -56,7 +56,7 @@ func FetchPeers(ctx context.Context, m *torrent.TorrentMetadata, p *peer.Peer) (
 	errs := make([]error, 0)
 	for _, announce := range urls {
 		if ctx.Err() != nil {
-			return nil, err
+			return nil, ctx.Err()
 		}
 		tracker, err := NewTracker(announce)
 		if err != nil {

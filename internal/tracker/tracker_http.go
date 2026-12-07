@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -34,7 +35,7 @@ type httpAnnounceResponse struct {
 	TrackerID     bencode.BencodeString `bencode:"tracker id"`
 	Complete      bencode.BencodeInt    `bencode:"complete"`   //seeders
 	Incomplete    bencode.BencodeInt    `bencode:"incomplete"` //leechers
-	Peers         bencode.BencodeValue  `bencoode:"peers"`     //può essere una stringa (compacted peers) o un dizionario bencode
+	Peers         bencode.BencodeValue  `bencode:"peers"`      //può essere una stringa (compacted peers) o un dizionario bencode
 	Peers6        bencode.BencodeValue  `bencode:"peers6"`
 }
 
@@ -55,11 +56,11 @@ func (t *HTTPTracker) Announce(ctx context.Context, req *TrackerRequest) (*Annou
 	if req == nil {
 		return nil, fmt.Errorf("nil request")
 	}
-	query, err := t.announceURL(req)
+	err := t.announceURL(req)
 	if err != nil {
 		return nil, err
 	}
-	httpReq, err := http.NewRequestWithContext(ctx, http.MethodGet, query, nil)
+	httpReq, err := http.NewRequestWithContext(ctx, http.MethodGet, t.AnnounceURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -94,18 +95,18 @@ func validHTTPAnnounce(announce string) (*url.URL, error) {
 }
 
 // ritorna TrackerRequest come stringa GET
-func (t *HTTPTracker) announceURL(req *TrackerRequest) (string, error) {
+func (t *HTTPTracker) announceURL(req *TrackerRequest) error {
 	err := req.Validate()
 	if err != nil {
-		return "", err
+		return err
 	}
 	params := []string{
-		"info_hash=" + url.QueryEscape(string(req.InfoHash[:])),
-		"peer_id=" + url.QueryEscape(string(req.Peer.PeerId[:])),
-		"port=" + url.QueryEscape(string(req.Peer.Port)),
-		"uploaded=" + url.QueryEscape(string(req.Uploaded)),
-		"downloaded=" + url.QueryEscape(string(req.Downloaded)),
-		"left=" + url.QueryEscape(string(req.Left)),
+		"info_hash=" + escapeQueryString(req.InfoHash[:]),
+		"peer_id=" + escapeQueryString(req.Peer.PeerId[:]),
+		"port=" + url.QueryEscape(strconv.FormatUint(uint64(req.Peer.Port), 10)),
+		"uploaded=" + url.QueryEscape(strconv.FormatUint(req.Uploaded, 10)),
+		"downloaded=" + url.QueryEscape(strconv.FormatUint(req.Downloaded, 10)),
+		"left=" + url.QueryEscape(strconv.FormatUint(req.Left, 10)),
 		"compact=1",
 	}
 	ev := convertRequestEventToHTTP(req.Event)
@@ -119,7 +120,7 @@ func (t *HTTPTracker) announceURL(req *TrackerRequest) (string, error) {
 	if t.AnnounceURL.RawQuery != "" {
 		query = query + "&" + t.AnnounceURL.RawQuery
 	}
-	return query, nil
+	return nil
 }
 
 func convertRequestEventToHTTP(e TrackerEvent) string {
@@ -163,4 +164,8 @@ func decodeHTTPResponse(body []byte) (*AnnounceResponse, error) {
 		TrackerID:   string(raw.TrackerID),
 		Peers:       peers,
 	}, nil
+}
+
+func escapeQueryString(b []byte) string {
+	return strings.ReplaceAll(url.QueryEscape(string(b)), "+", "%20")
 }
