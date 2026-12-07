@@ -76,9 +76,6 @@ func FetchPeers(ctx context.Context, m *torrent.TorrentMetadata, p *peer.Peer) (
 // ritorna gli url da provare seguendo la classificazione in tier.
 // Se m contiene announce-list, il campo announce viene ignorato (BEP 12)
 func trackerURLs(m *torrent.TorrentMetadata) []string {
-	if m.AnnounceList == nil || len(m.AnnounceList) == 0 {
-		return []string{m.Announce}
-	}
 	urls := make([]string, 0)
 	for _, tier := range m.AnnounceList {
 		for _, u := range tier {
@@ -86,6 +83,12 @@ func trackerURLs(m *torrent.TorrentMetadata) []string {
 				urls = append(urls, string(u))
 			}
 		}
+	}
+	if len(urls) == 0 {
+		if m.Announce == "" {
+			return nil
+		}
+		return []string{m.Announce}
 	}
 	return urls
 }

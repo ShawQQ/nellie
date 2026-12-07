@@ -33,6 +33,9 @@ func (p *Peer) Validate() error {
 	if p.IP.IsUnspecified() {
 		return &PeerError{Msg: fmt.Sprintf("peer %v IP is unspecified, found %s", p.PeerId, p.IP)}
 	}
+	if p.Port <= 0 {
+		return &PeerError{Msg: fmt.Sprintf("peer %v has invalid port, found %d", p.PeerId, p.Port)}
+	}
 	return nil
 }
 
@@ -70,6 +73,11 @@ func decodePeerDicts(l bencode.BencodeList[bencode.BencodeValue]) ([]Peer, error
 			continue
 		}
 		peer := Peer{IP: IP.Unmap(), Port: uint16(port)}
+		err = peer.Validate()
+		if err != nil {
+			errs = append(errs, err)
+			continue
+		}
 		id, ok := d["peer id"].(bencode.BencodeString)
 		if ok {
 			copy(peer.PeerId[:], id)
@@ -99,10 +107,16 @@ func decodeCompactPeers(data []byte, family ip.IPFamily) ([]Peer, error) {
 			errs = append(errs, &PeerError{Msg: fmt.Sprintf("invalid IP address found in peer, %s", peerIp)})
 			continue
 		}
-		peers = append(peers, Peer{
+		peer := Peer{
 			IP:   peerIp,
 			Port: binary.BigEndian.Uint16(entry[addrSize:entrySize]),
-		})
+		}
+		err := peer.Validate()
+		if err != nil {
+			errs = append(errs, err)
+			continue
+		}
+		peers = append(peers, peer)
 	}
 	if len(peers) == 0 {
 		return nil, errors.Join(errs...)

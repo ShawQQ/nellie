@@ -115,7 +115,11 @@ func (t *UDPTracker) Announce(ctx context.Context, req *TrackerRequest) (*Announ
 	stop := context.AfterFunc(ctx, func() { socket.close() })
 	defer stop()
 
-	return t.exchange(ctx, *socket, req)
+	resp, err := t.exchange(socket, req)
+	if ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
+	return resp, err
 }
 
 func (t *UDPTracker) openSocket() (*udpSocket, error) {
@@ -138,16 +142,13 @@ func (t *UDPTracker) openSocket() (*udpSocket, error) {
 	return socket, nil
 }
 
-func (t *UDPTracker) exchange(ctx context.Context, socket udpSocket, req *TrackerRequest) (*AnnounceResponse, error) {
+func (t *UDPTracker) exchange(socket *udpSocket, req *TrackerRequest) (*AnnounceResponse, error) {
 	buf := make([]byte, maxUDPPacketSize)
 	cur := newUDPConnectRequest()
 	timeouts := 0
 	retries := t.Retries
 	var connectedAt time.Time
 	for {
-		if ctx.Err() != nil {
-			return nil, ctx.Err()
-		}
 		if cur.Action == udpActionAnnounce && time.Since(connectedAt) >= udpConnectionTTL { //connesione scaduta
 			cur = newUDPConnectRequest()
 		}
@@ -180,7 +181,7 @@ func (t *UDPTracker) exchange(ctx context.Context, socket udpSocket, req *Tracke
 	}
 }
 
-func (t *UDPTracker) waitResponse(socket udpSocket, buf []byte, trackerId uint32, wait time.Duration) ([]byte, bool, error) {
+func (t *UDPTracker) waitResponse(socket *udpSocket, buf []byte, trackerId uint32, wait time.Duration) ([]byte, bool, error) {
 	err := socket.conn.SetReadDeadline(time.Now().Add(wait))
 	if err != nil {
 		return nil, false, err

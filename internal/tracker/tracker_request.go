@@ -32,7 +32,14 @@ func NewTrackerRequest(m *torrent.TorrentMetadata, peer *peer.Peer) (*TrackerReq
 	if m == nil {
 		return nil, fmt.Errorf("nil metadata")
 	}
+	if peer == nil {
+		return nil, fmt.Errorf("nil peer")
+	}
 	err := torrent.ValidateTorrentMetadata(m)
+	if err != nil {
+		return nil, err
+	}
+	err = peer.Validate()
 	if err != nil {
 		return nil, err
 	}
@@ -53,10 +60,6 @@ func NewTrackerRequest(m *torrent.TorrentMetadata, peer *peer.Peer) (*TrackerReq
 func (r *TrackerRequest) Validate() error {
 	if r.InfoHash == ([sha1.Size]byte{}) {
 		return &TrackerRequestError{Msg: "found empty info hash"}
-	}
-	err := r.Peer.Validate()
-	if err != nil {
-		return err
 	}
 	if r.NumWant < 0 {
 		return &TrackerRequestError{Msg: fmt.Sprintf("invalid num want, found %d", r.NumWant)}
