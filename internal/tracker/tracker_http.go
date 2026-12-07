@@ -114,12 +114,13 @@ func (t *HTTPTracker) announceURL(req *TrackerRequest) error {
 		params = append(params, "event="+ev)
 	}
 	if req.NumWant > 0 {
-		params = append(params, "numwant="+string(req.NumWant))
+		params = append(params, "numwant="+strconv.FormatInt(int64(req.NumWant), 10))
 	}
 	query := strings.Join(params, "&")
 	if t.AnnounceURL.RawQuery != "" {
 		query = query + "&" + t.AnnounceURL.RawQuery
 	}
+	t.AnnounceURL.RawQuery = query
 	return nil
 }
 

@@ -82,7 +82,17 @@ func NewUDPTracker(announce string, timeout time.Duration, retries int) (Tracker
 	if err != nil {
 		return nil, err
 	}
+	if timeout <= 0 {
+		timeout = defaultUDPTimeout
+	}
+	if retries < 0 || retries > maxUDPRetries {
+		retries = maxUDPRetries
+	}
 	return &UDPTracker{AnnounceURL: u, Timeout: timeout, Retries: retries, Key: genUDPKey()}, nil
+}
+
+func NewUDPTrackerFromURL(announce string) (Tracker, error) {
+	return NewUDPTracker(announce, defaultUDPTimeout, maxUDPRetries)
 }
 
 func (t *UDPTracker) Announce(ctx context.Context, req *TrackerRequest) (*AnnounceResponse, error) {
@@ -132,7 +142,7 @@ func (t *UDPTracker) exchange(ctx context.Context, socket udpSocket, req *Tracke
 	buf := make([]byte, maxUDPPacketSize)
 	cur := newUDPConnectRequest()
 	timeouts := 0
-	retries := maxUDPRetries
+	retries := t.Retries
 	var connectedAt time.Time
 	for {
 		if ctx.Err() != nil {
@@ -145,7 +155,7 @@ func (t *UDPTracker) exchange(ctx context.Context, socket udpSocket, req *Tracke
 		if err != nil {
 			return nil, err
 		}
-		packet, timedOut, err := t.waitResponse(socket, buf, cur.Id, defaultUDPTimeout<<timeouts)
+		packet, timedOut, err := t.waitResponse(socket, buf, cur.Id, t.Timeout<<timeouts)
 		if err != nil {
 			return nil, err
 		}
@@ -253,7 +263,10 @@ func newUDPConnectRequest() udpRequest {
 
 func newUDPAnnounceRequest(connID uint64, key uint32, req *TrackerRequest) udpRequest {
 	id := genUDPKey()
-	numWant := uint32(req.NumWant)
+	numWant := int32(-1)
+	if req.NumWant != 0 {
+		numWant = req.NumWant
+	}
 	packet := make([]byte, udpAnnounceRequestSize)
 	binary.BigEndian.PutUint64(packet[0:8], connID)
 	binary.BigEndian.PutUint32(packet[8:12], udpActionAnnounce)
@@ -266,8 +279,8 @@ func newUDPAnnounceRequest(connID uint64, key uint32, req *TrackerRequest) udpRe
 	binary.BigEndian.PutUint32(packet[80:84], convertRequestEventToUDP(req.Event))
 	binary.BigEndian.PutUint32(packet[84:88], 0)
 	binary.BigEndian.PutUint32(packet[88:92], key)
-	binary.BigEndian.PutUint32(packet[92:96], numWant)
-	binary.BigEndian.PutUint32(packet[96:98], uint32(req.Peer.Port))
+	binary.BigEndian.PutUint32(packet[92:96], uint32(numWant))
+	binary.BigEndian.PutUint16(packet[96:98], req.Peer.Port)
 	return udpRequest{Action: udpActionAnnounce, Id: id, Packet: packet}
 }
 
