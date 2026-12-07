@@ -29,10 +29,11 @@ type TorrentInfo struct {
 	Pieces      bencode.BencodeString `bencode:"pieces"`
 	Name        bencode.BencodeString `bencode:"name"`
 	MultiFile   bool
-	FileLength  bencode.BencodeInt `bencode:"length"`
-	Files       []TorrentInfoFiles `bencode:"files"`
-	Private     bool               `bencode:"private"`
-	MetaVersion uint8              `bencode:"meta version"`
+	FileLength  bencode.BencodeInt    `bencode:"length"`
+	Files       []TorrentInfoFiles    `bencode:"files"`
+	Private     bool                  `bencode:"private"`
+	MetaVersion uint8                 `bencode:"meta version"`
+	PiecesASCII bencode.BencodeString //versione escaped di Pieces
 }
 
 type TorrentInfoFiles struct {

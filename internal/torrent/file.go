@@ -23,7 +23,7 @@ func ParseFile(path string) (*TorrentMetadata, error) {
 		return nil, err
 	}
 	result.Info.MultiFile = result.Info.Files != nil
-	result.Info.Pieces = bencode.BencodeString(strconv.QuoteToASCII(string(result.Info.Pieces)))
+	result.Info.PiecesASCII = bencode.BencodeString(strconv.QuoteToASCII(string(result.Info.Pieces)))
 	result.InfoHash, err = infoHash(f)
 	if err != nil {
 		return nil, err
