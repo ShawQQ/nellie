@@ -4,14 +4,18 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"math"
 	"net"
 	"net/url"
+	"os"
 	"strconv"
 	"time"
 
+	"github.com/ShawQQ/nellie/internal/bencode"
 	ip "github.com/ShawQQ/nellie/internal/net"
+	"github.com/ShawQQ/nellie/internal/peer"
 )
 
 const (
@@ -33,7 +37,6 @@ const (
 
 	// BEP 15: dopo n ritrasmissioni senza risposta si aspetta 15 * 2^n secondi, con n <= 8
 	defaultUDPTimeout = 15 * time.Second
-	defaultUDPRetries = 3
 	maxUDPRetries     = 8
 )
 
@@ -41,7 +44,7 @@ type UDPTracker struct {
 	AnnounceURL *url.URL
 	Timeout     time.Duration
 	Retries     int
-	key         uint32
+	Key         uint32
 }
 
 type udpConnectResponse struct {
@@ -59,15 +62,10 @@ type udpAnnounceResponse struct {
 	Peers         []byte
 }
 
-type udpErrorResponse struct {
-	Action        uint32
-	TransactionID uint32
-	Message       string
-}
 type udpRequest struct {
 	Action uint32
-	tid    uint32
-	packet []byte
+	Id     uint32
+	Packet []byte
 }
 
 type udpSocket struct {
@@ -84,7 +82,7 @@ func NewUDPTracker(announce string, timeout time.Duration, retries int) (Tracker
 	if err != nil {
 		return nil, err
 	}
-	return &UDPTracker{AnnounceURL: u, Timeout: timeout, Retries: retries, key: genUDPKey()}, nil
+	return &UDPTracker{AnnounceURL: u, Timeout: timeout, Retries: retries, Key: genUDPKey()}, nil
 }
 
 func (t *UDPTracker) Announce(ctx context.Context, req *TrackerRequest) (*AnnounceResponse, error) {
@@ -132,8 +130,145 @@ func (t *UDPTracker) openSocket() (*udpSocket, error) {
 
 func (t *UDPTracker) exchange(ctx context.Context, socket udpSocket, req *TrackerRequest) (*AnnounceResponse, error) {
 	buf := make([]byte, maxUDPPacketSize)
+	cur := newUDPConnectRequest()
+	timeouts := 0
+	retries := maxUDPRetries
+	var connectedAt time.Time
+	for {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		if cur.Action == udpActionAnnounce && time.Since(connectedAt) >= udpConnectionTTL { //connesione scaduta
+			cur = newUDPConnectRequest()
+		}
+		_, err := socket.conn.Write(cur.Packet)
+		if err != nil {
+			return nil, err
+		}
+		packet, timedOut, err := t.waitResponse(socket, buf, cur.Id, defaultUDPTimeout<<timeouts)
+		if err != nil {
+			return nil, err
+		}
+		if timedOut {
+			timeouts++
+			if timeouts > retries {
+				return nil, &TrackerError{Msg: fmt.Sprintf("tracker did not respond after %d tries", timeouts)}
+			}
+			continue
+		}
 
-	return nil, nil
+		if cur.Action == udpActionConnect {
+			connect, err := decodeUDPConnectResponse(packet)
+			if err != nil {
+				return nil, err
+			}
+			connectedAt = time.Now()
+			cur = newUDPAnnounceRequest(connect.ConnectionID, t.Key, req)
+			continue
+		}
+		return decodeUDPAnnounceResponse(packet, socket.family)
+	}
+}
+
+func (t *UDPTracker) waitResponse(socket udpSocket, buf []byte, trackerId uint32, wait time.Duration) ([]byte, bool, error) {
+	err := socket.conn.SetReadDeadline(time.Now().Add(wait))
+	if err != nil {
+		return nil, false, err
+	}
+	for {
+		n, err := socket.conn.Read(buf)
+		if err != nil {
+			if errors.Is(err, os.ErrDeadlineExceeded) { //timeeout
+				return nil, true, nil
+			}
+			return nil, false, err
+		}
+		if n < udpErrorHeaderSize || binary.BigEndian.Uint32(buf[4:8]) != trackerId {
+			continue
+		}
+		packet := append([]byte(nil), buf[:n]...)
+		if binary.BigEndian.Uint32(packet[0:4]) == udpActionError {
+			return nil, false, decodeUDPError(packet)
+		}
+		return packet, false, nil
+	}
+}
+
+func decodeUDPConnectResponse(body []byte) (*udpConnectResponse, error) {
+	if len(body) < udpConnectResponseSize {
+		return nil, &TrackerError{Msg: fmt.Sprintf("invalid connect header, got %d bytes, expected %d bytes", len(body), udpConnectResponseSize)}
+	}
+	raw := &udpConnectResponse{
+		Action:        binary.BigEndian.Uint32(body[0:4]),
+		TranscationID: binary.BigEndian.Uint32(body[4:8]),
+		ConnectionID:  binary.BigEndian.Uint64(body[8:16]),
+	}
+	if raw.Action != udpActionConnect {
+		return nil, &TrackerError{Msg: fmt.Sprintf("invalid action received for connect, got %d, expected %d", raw.Action, udpActionConnect)}
+	}
+	return raw, nil
+}
+
+func decodeUDPAnnounceResponse(body []byte, family ip.IPFamily) (*AnnounceResponse, error) {
+	if len(body) < udpAnnounceHeaderSize {
+		return nil, &TrackerError{Msg: fmt.Sprintf("invalid announce header, got %d bytes, expected %d bytes", len(body), udpAnnounceHeaderSize)}
+	}
+	raw := &udpAnnounceResponse{
+		Action:   binary.BigEndian.Uint32(body[0:4]),
+		Interval: int32(binary.BigEndian.Uint32(body[8:12])),
+		Leechers: int32(binary.BigEndian.Uint32(body[12:16])),
+		Seeders:  int32(binary.BigEndian.Uint32(body[16:20])),
+		Peers:    body[udpAnnounceHeaderSize:],
+	}
+	if raw.Action != udpActionAnnounce {
+		return nil, &TrackerError{Msg: fmt.Sprintf("invalid action received for announce, got %d, expected %d", raw.Action, udpActionAnnounce)}
+	}
+	peers, err := peer.DecodePeers(bencode.BencodeString(raw.Peers), family)
+	if err != nil {
+		return nil, err
+	}
+	return &AnnounceResponse{
+		Interval: time.Duration(raw.Interval) * time.Second,
+		Seeders:  int(raw.Seeders),
+		Leechers: int(raw.Leechers),
+		Peers:    peers,
+	}, nil
+}
+
+func decodeUDPError(body []byte) error {
+	if len(body) < udpErrorHeaderSize {
+		return &TrackerError{Msg: fmt.Sprintf("invalid error header, got %d bytes, expected %d bytes", len(body), udpErrorHeaderSize)}
+	}
+	return &TrackerError{Msg: fmt.Sprintf("udp error, got: %s", string(body[udpErrorHeaderSize:]))}
+}
+
+func newUDPConnectRequest() udpRequest {
+	id := genUDPKey()
+	packet := make([]byte, udpConnectRequestSize)
+	binary.BigEndian.PutUint64(packet[0:8], udpProtocolID)
+	binary.BigEndian.PutUint32(packet[8:12], udpActionConnect)
+	binary.BigEndian.PutUint32(packet[12:16], id)
+	return udpRequest{Action: udpActionConnect, Id: id, Packet: packet}
+}
+
+func newUDPAnnounceRequest(connID uint64, key uint32, req *TrackerRequest) udpRequest {
+	id := genUDPKey()
+	numWant := uint32(req.NumWant)
+	packet := make([]byte, udpAnnounceRequestSize)
+	binary.BigEndian.PutUint64(packet[0:8], connID)
+	binary.BigEndian.PutUint32(packet[8:12], udpActionAnnounce)
+	binary.BigEndian.PutUint32(packet[12:16], id)
+	copy(packet[16:36], req.InfoHash[:])
+	copy(packet[36:56], req.Peer.PeerId[:])
+	binary.BigEndian.PutUint64(packet[56:64], req.Downloaded)
+	binary.BigEndian.PutUint64(packet[64:72], req.Left)
+	binary.BigEndian.PutUint64(packet[72:80], req.Uploaded)
+	binary.BigEndian.PutUint32(packet[80:84], convertRequestEventToUDP(req.Event))
+	binary.BigEndian.PutUint32(packet[84:88], 0)
+	binary.BigEndian.PutUint32(packet[88:92], key)
+	binary.BigEndian.PutUint32(packet[92:96], numWant)
+	binary.BigEndian.PutUint32(packet[96:98], uint32(req.Peer.Port))
+	return udpRequest{Action: udpActionAnnounce, Id: id, Packet: packet}
 }
 
 func validUDPAnnounce(announce string) (*url.URL, error) {
@@ -164,7 +299,8 @@ func validUDPSize(req *TrackerRequest) error {
 	return nil
 }
 
-func convertRequestEventToUDP(e TrackerEvent) int {
+// ritorna un uint32 come da BEP 15
+func convertRequestEventToUDP(e TrackerEvent) uint32 {
 	switch e {
 	case EventCompleted:
 		return 1
