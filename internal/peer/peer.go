@@ -16,8 +16,10 @@ const (
 	PeerIdLenght = 20
 )
 
+type PeerId [PeerIdLenght]byte
+
 type Peer struct {
-	PeerId [PeerIdLenght]byte
+	PeerId PeerId
 	IP     netip.Addr
 	Port   uint16
 }
