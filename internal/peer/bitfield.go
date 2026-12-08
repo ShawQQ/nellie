@@ -14,17 +14,22 @@ func NewBitfield(numPieces int) *Bitfield {
 	return &Bitfield{Bits: make([]byte, (numPieces+7)/8), NumPieces: numPieces}
 }
 
-func CreateBitfield(payload []byte, numPieces int) (*Bitfield, error) {
-	if numPieces <= 0 {
-		return nil, &MessageError{Msg: fmt.Sprintf("invalid number of pieces: %d", numPieces)}
-	}
-	want := (numPieces + 7) / 8
-	if len(payload) != want {
-		return nil, &MessageError{Msg: fmt.Sprintf("payload has wrong size, found %d, expected %d", len(payload), want)}
-	}
+func CreateBitfield(payload []byte) *Bitfield {
 	bits := make([]byte, len(payload))
 	copy(bits, payload)
-	return &Bitfield{Bits: bits, NumPieces: numPieces}, nil
+	return &Bitfield{Bits: bits, NumPieces: len(bits) * 8}
+}
+
+func (b *Bitfield) SetNumPieces(numPieces int) error {
+	if numPieces <= 0 {
+		return &MessageError{Msg: fmt.Sprintf("invalid number of pieces: %d", numPieces)}
+	}
+	want := (numPieces + 7) / 8
+	if len(b.Bits) != want {
+		return &MessageError{Msg: fmt.Sprintf("payload has wrong size, found %d, expected %d", len(b.Bits), want)}
+	}
+	b.NumPieces = numPieces
+	return nil
 }
 
 func (b *Bitfield) HasPiece(index int) bool {
