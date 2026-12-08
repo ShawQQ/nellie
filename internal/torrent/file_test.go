@@ -100,7 +100,7 @@ func TestParseFile_SingleFile(t *testing.T) {
 	}
 
 	// ParseFile sostituisce Pieces con la versione quotata ASCII.
-	if want := strconv.QuoteToASCII(testPieces); string(m.Info.Pieces) != want {
+	if want := strconv.QuoteToASCII(testPieces); string(m.Info.PiecesASCII) != want {
 		t.Errorf("Pieces = %q, want %q", m.Info.Pieces, want)
 	}
 
