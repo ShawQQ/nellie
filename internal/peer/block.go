@@ -44,7 +44,7 @@ type Block struct {
 func (b *Block) Marshal() []byte {
 	res := make([]byte, blockHeaderLen+len(b.Data))
 	binary.BigEndian.PutUint32(res[0:4], b.Index)
-	binary.BigEndian.AppendUint32(res[0:8], b.Begin)
+	binary.BigEndian.PutUint32(res[0:8], b.Begin)
 	copy(res[blockHeaderLen:], b.Data)
 	return res
 }

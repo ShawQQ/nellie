@@ -48,7 +48,7 @@ func (id MessageID) String() string {
 
 func (id MessageID) PayloadLenght() int {
 	switch id {
-	case MsgChoke, MsgInterested, MsgNotInterested:
+	case MsgChoke, MsgUnchoke, MsgInterested, MsgNotInterested:
 		return 0
 	case MsgHave:
 		return havePayloadLen
@@ -147,7 +147,7 @@ func (m *Message) Marshal() ([]byte, error) {
 	}
 	payloadLen := len(m.Payload)
 	buf := make([]byte, LenghtPrefixSize+1+payloadLen)
-	binary.BigEndian.AppendUint32(buf, uint32(1+payloadLen))
+	binary.BigEndian.PutUint32(buf, uint32(1+payloadLen))
 	buf[LenghtPrefixSize] = byte(m.ID)
 	copy(buf[LenghtPrefixSize+1:], m.Payload)
 	return buf, nil

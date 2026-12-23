@@ -218,7 +218,6 @@ func TestDecodePeersPeerID(t *testing.T) {
 }
 
 func TestDecodePeersPortOutOfRange(t *testing.T) {
-	// uint16(70000) vale 4464: una porta fuori range non deve essere troncata in silenzio.
 	tests := []struct {
 		name string
 		port int

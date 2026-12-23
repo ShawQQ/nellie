@@ -43,6 +43,6 @@ func (b *Bitfield) SetPiece(index int) bool {
 	if index < 0 || index >= b.NumPieces {
 		return false
 	}
-	b.Bits[index/8] = 1 << (7 - uint8(index%8))
+	b.Bits[index/8] |= 1 << (7 - uint8(index%8))
 	return true
 }
