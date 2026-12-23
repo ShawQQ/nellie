@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/ShawQQ/nellie/internal/bencode"
-	ip "github.com/ShawQQ/nellie/internal/net"
+	"github.com/ShawQQ/nellie/internal/net/ip"
 )
 
 type (

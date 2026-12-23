@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"github.com/ShawQQ/nellie/internal/bencode"
-	ip "github.com/ShawQQ/nellie/internal/net"
+	"github.com/ShawQQ/nellie/internal/net/ip"
 	"github.com/ShawQQ/nellie/internal/peer"
 )
 

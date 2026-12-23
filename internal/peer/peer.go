@@ -9,7 +9,7 @@ import (
 	"strconv"
 
 	"github.com/ShawQQ/nellie/internal/bencode"
-	ip "github.com/ShawQQ/nellie/internal/net"
+	"github.com/ShawQQ/nellie/internal/net/ip"
 )
 
 const (
