@@ -11,7 +11,6 @@ import (
 
 type Pool struct {
 	Config PoolConfig
-	mu     sync.Mutex
 }
 
 func NewPool(cfg PoolConfig) (*Pool, error) {
@@ -57,7 +56,6 @@ func (p *Pool) Run(ctx context.Context, peers []peer.Peer) error {
 		case slots <- struct{}{}:
 		case <-run.Done():
 			done = true
-			break
 		}
 		if run.Err() != nil || done {
 			break

@@ -32,6 +32,10 @@ type worker struct {
 	failures   int
 }
 
+func (w *worker) String() string {
+	return fmt.Sprintf("Worker for remote %s", w.remote)
+}
+
 func (w *worker) run(ctx context.Context) error {
 	first, err := w.firstMessage()
 	if err != nil {
