@@ -52,6 +52,7 @@ func (p *Pool) Run(ctx context.Context, peers []peer.Peer) error {
 		if seen[remote.String()] {
 			continue
 		}
+		seen[remote.String()] = true
 		select {
 		case slots <- struct{}{}:
 		case <-run.Done():

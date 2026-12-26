@@ -27,7 +27,7 @@ func NewPieceQueue(m *torrent.TorrentMetadata) (*PieceQueue, error) {
 		return nil, &PieceError{Msg: "invalid piece size in metadata"}
 	}
 	lenght := uint64(m.Info.PieceLength)
-	count := int((m.TotalSize)/lenght + 1)
+	count := int((m.TotalSize-1)/lenght + 1)
 	q := &PieceQueue{
 		pieces:    make([]*piece, count),
 		peers:     make(map[peer.PeerId]*peer.Bitfield),
@@ -114,7 +114,7 @@ func (q *PieceQueue) Interesting(id peer.PeerId) bool {
 		return false
 	}
 	for i := range q.pieces {
-		if has.HasPiece(i) && q.completed.HasPiece(i) {
+		if has.HasPiece(i) && !q.completed.HasPiece(i) {
 			return true
 		}
 	}

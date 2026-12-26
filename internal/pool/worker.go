@@ -45,6 +45,13 @@ func (w *worker) run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	defer w.pool.Config.Queue.RemovePeer(w.remote.PeerId)
+	if first.ID != peer.MsgBitfield {
+		err := w.handle(first)
+		if err != nil {
+			return err
+		}
+	}
 	messages := make(chan *peer.Message)
 	readErr := make(chan error, 1)
 	quit := make(chan struct{})
@@ -286,6 +293,7 @@ func (w *worker) verify(index uint32) error {
 		if w.failures >= maxHashFailures {
 			return &PoolError{Msg: "too many corrupted pieces"}
 		}
+		return nil
 	}
 	if err != nil {
 		w.abort(err)

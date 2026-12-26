@@ -40,7 +40,7 @@ func compare(a *piece, b *piece) int {
 func newPiece(index int, lenght uint64) *piece {
 	p := &piece{
 		index:  index,
-		blocks: make([]blockState, lenght/peer.BlockSize),
+		blocks: make([]blockState, (lenght+peer.BlockSize-1)/peer.BlockSize),
 		lenght: lenght,
 	}
 	p.reset()
