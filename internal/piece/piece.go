@@ -13,7 +13,7 @@ type blockState struct {
 }
 
 type piece struct {
-	index        uint32
+	index        int
 	blocks       []blockState
 	lenght       uint64
 	free         uint64
@@ -37,17 +37,71 @@ func compare(a *piece, b *piece) int {
 	)
 }
 
-func (p *piece) toBlockRequest(i int) peer.BlockRequest {
-	begin := uint64(i * peer.BlockSize)
+func newPiece(index int, lenght uint64) *piece {
+	p := &piece{
+		index:  index,
+		blocks: make([]blockState, lenght/peer.BlockSize),
+		lenght: lenght,
+	}
+	p.reset()
+	return p
+}
+
+func (p *piece) request(i int) peer.BlockRequest {
+	begin := uint64(i) * peer.BlockSize
 	return peer.BlockRequest{
-		Index:  p.index,
+		Index:  uint32(p.index),
 		Begin:  uint32(begin),
 		Lenght: uint32(min(peer.BlockSize, p.lenght-begin)),
 	}
 }
 
-func (p *piece) releaseBlock(i int) {
+func (p *piece) reserve(owner peer.PeerId, n int) []peer.BlockRequest {
+	res := make([]peer.BlockRequest, 0)
+	for i := range p.blocks {
+		if len(res) == n {
+			break
+		}
+		b := &p.blocks[i]
+		if b.requested || b.received {
+			continue
+		}
+		b.owner = owner
+		b.requested = true
+		p.free--
+		p.inflight++
+		res = append(res, p.request(i))
+	}
+	return res
+}
+
+// ritorna l'indice del blocco e se è attualmente richiesto da owner
+func (p *piece) pending(owner peer.PeerId, req peer.BlockRequest) (int, bool) {
+	i := int(req.Begin / peer.BlockSize)
+	if i >= len(p.blocks) || p.request(i) != req {
+		return 0, false
+	}
+	b := p.blocks[i]
+	return i, b.requested && b.owner == owner && !b.received
+}
+
+func (p *piece) reset() {
+	clear(p.blocks)
+	p.free = uint64(len(p.blocks))
+	p.missing = p.free
+	p.inflight = 0
+}
+
+func (p *piece) releaseAll(owner peer.PeerId) {
+	for i, b := range p.blocks {
+		if b.requested && !b.received && b.owner == owner {
+			p.release(i)
+		}
+	}
+}
+
+func (p *piece) release(i int) {
 	p.blocks[i] = blockState{}
-	p.free++
 	p.inflight--
+	p.free++
 }
