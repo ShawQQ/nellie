@@ -19,10 +19,10 @@ const (
 type PeerId [PeerIdLenght]byte
 
 type Peer struct {
-	PeerId PeerId
-	IP     netip.Addr
-	Port   uint16
-	Has    func(int) bool //segnala se questo peer ha uno specifico pezzo
+	PeerId   PeerId
+	IP       netip.Addr
+	Port     uint16
+	Bitfield Bitfield
 }
 
 func (p *Peer) String() string {
