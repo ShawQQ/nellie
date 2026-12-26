@@ -97,6 +97,11 @@ func (m *HandshakeMachine) Run() (*HandshakeResult, error) {
 		return nil, NewHandshakeStateError(m, "Invalid local peer")
 	}
 	var stopwatch func() bool
+	defer func() {
+		if stopwatch != nil {
+			stopwatch() // rimuove la callback anche in caso di errore
+		}
+	}()
 	for !m.State.isTerminal() {
 		next, err := m.step()
 		if err != nil {
@@ -104,8 +109,9 @@ func (m *HandshakeMachine) Run() (*HandshakeResult, error) {
 			return nil, err
 		}
 		if m.Conn != nil && stopwatch == nil {
+			conn := m.Conn
 			stopwatch = context.AfterFunc(m.Context, func() {
-				m.Conn.SetDeadline(time.Now())
+				conn.SetDeadline(time.Now())
 			})
 		}
 		m.State = next
