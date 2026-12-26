@@ -8,6 +8,7 @@ import (
 const (
 	blockRequestPayloadLen = 12
 	blockHeaderLen         = 8
+	BlockSize              = 16 * 1024 //BEP 3 16Kb per blocco
 )
 
 type BlockRequest struct {
