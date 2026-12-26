@@ -143,7 +143,7 @@ func (q *PieceQueue) Acquire(id peer.PeerId, n int) ([]peer.BlockRequest, <-chan
 	return res, q.changed, nil
 }
 
-func (q *PieceQueue) Receive(id peer.PeerId, block *peer.Block, store func(*peer.Block) error) (bool, error) {
+func (q *PieceQueue) Receive(id peer.PeerId, block *peer.Block, store StoreFunc) (bool, error) {
 	if block == nil || store == nil {
 		return false, &PieceError{Msg: "invalid block to store"}
 	}
