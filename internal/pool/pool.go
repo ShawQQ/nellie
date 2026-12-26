@@ -1,0 +1,112 @@
+package pool
+
+import (
+	"context"
+	"sync"
+	"time"
+
+	"github.com/ShawQQ/nellie/internal/peer"
+	"github.com/ShawQQ/nellie/internal/session"
+)
+
+type Pool struct {
+	Config PoolConfig
+	mu     sync.Mutex
+}
+
+func NewPool(cfg PoolConfig) (*Pool, error) {
+	if cfg.Queue == nil || cfg.Storage == nil || cfg.Dialer == nil || cfg.Handshake == nil || cfg.NumPieces <= 0 {
+		return nil, &PoolError{Msg: "invalid config for pool"}
+	}
+	if cfg.MaxPeers <= 0 {
+		cfg.MaxPeers = defaultMaxPeers
+	}
+	if cfg.Pipeline <= 0 {
+		cfg.Pipeline = defaultPipeline
+	}
+	if cfg.RequestTimeout <= 0 {
+		cfg.RequestTimeout = defaultRequestTimeout
+	}
+	if cfg.IdleTimeout <= 0 {
+		cfg.IdleTimeout = defaultIdleTimeout
+	}
+
+	return &Pool{Config: cfg}, nil
+}
+
+func (p *Pool) Run(ctx context.Context, peers []peer.Peer) error {
+	run, abort := context.WithCancelCause(ctx)
+	defer abort(nil)
+	go func() {
+		select {
+		case <-p.Config.Queue.Done():
+			abort(nil)
+		case <-run.Done():
+		}
+	}()
+
+	slots := make(chan struct{}, p.Config.MaxPeers)
+	seen := make(map[string]bool)
+	done := false
+	var wg sync.WaitGroup
+	for _, remote := range peers {
+		if seen[remote.String()] {
+			continue
+		}
+		select {
+		case slots <- struct{}{}:
+		case <-run.Done():
+			done = true
+			break
+		}
+		if run.Err() != nil || done {
+			break
+		}
+		wg.Go(func() {
+			defer func() { <-slots }()
+			p.serve(run, abort, remote)
+		})
+	}
+	wg.Wait()
+
+	select {
+	case <-p.Config.Queue.Done():
+		return nil
+	default:
+	}
+	cause := context.Cause(run)
+	if cause != nil {
+		return cause
+	}
+	return &PoolError{Msg: "no peer available"}
+}
+
+func (p *Pool) serve(ctx context.Context, abort context.CancelCauseFunc, remote peer.Peer) error {
+	res, err := session.NewHandshakeMachine(ctx, &remote, session.HandshakeConfig{
+		Dialer:  *p.Config.Dialer,
+		Self:    p.Config.Handshake,
+		Timeout: p.Config.HandshakeTimeout,
+	}).Run()
+	if err != nil {
+		return err
+	}
+	conn := res.Conn
+	defer conn.Close()
+	stop := context.AfterFunc(ctx, func() { conn.Close() })
+	defer stop()
+	err = conn.SetDeadline(time.Time{})
+	if err != nil {
+		return err
+	}
+
+	remote.PeerId = res.Remote.PeerId
+	w := &worker{
+		pool:     p,
+		remote:   &remote,
+		conn:     conn,
+		abort:    abort,
+		choked:   true, //BEP 3, si parte da choked
+		inflight: make(map[peer.BlockRequest]bool),
+	}
+	return w.run(ctx)
+}
