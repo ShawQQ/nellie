@@ -12,13 +12,13 @@ import (
 	"time"
 
 	"github.com/ShawQQ/nellie/internal/bencode"
-	ip "github.com/ShawQQ/nellie/internal/net"
+	"github.com/ShawQQ/nellie/internal/net/ip"
 	"github.com/ShawQQ/nellie/internal/peer"
 )
 
 const (
 	defaultTimeout = 15 * time.Second
-	maxReponseSize = 1 << 20 //1mb massimo,
+	maxReponseSize = 16 << 20
 	userAgent      = "nellie-torrent"
 )
 

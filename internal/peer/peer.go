@@ -9,17 +9,20 @@ import (
 	"strconv"
 
 	"github.com/ShawQQ/nellie/internal/bencode"
-	ip "github.com/ShawQQ/nellie/internal/net"
+	"github.com/ShawQQ/nellie/internal/net/ip"
 )
 
 const (
 	PeerIdLenght = 20
 )
 
+type PeerId [PeerIdLenght]byte
+
 type Peer struct {
-	PeerId [PeerIdLenght]byte
-	IP     netip.Addr
-	Port   uint16
+	PeerId   PeerId
+	IP       netip.Addr
+	Port     uint16
+	Bitfield Bitfield
 }
 
 func (p *Peer) String() string {

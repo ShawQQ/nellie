@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	ip "github.com/ShawQQ/nellie/internal/net"
+	"github.com/ShawQQ/nellie/internal/net/ip"
 )
 
 const testConnID uint64 = 0x1122334455667788
