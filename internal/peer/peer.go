@@ -4,6 +4,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net"
 	"net/netip"
 	"strconv"
@@ -90,6 +91,7 @@ func decodePeerDicts(l bencode.BencodeList[bencode.BencodeValue]) ([]Peer, error
 	if len(peers) == 0 { //nessun peer valido trovato, ritorna errore
 		return nil, errors.Join(errs...)
 	}
+	slog.Info("Received peers from tracker", "peers", peers)
 	return peers, nil
 }
 
@@ -124,5 +126,6 @@ func decodeCompactPeers(data []byte, family ip.IPFamily) ([]Peer, error) {
 	if len(peers) == 0 {
 		return nil, errors.Join(errs...)
 	}
+	slog.Info("Received peers from tracker", "peers", peers)
 	return peers, nil
 }

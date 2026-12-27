@@ -2,6 +2,7 @@ package torrent
 
 import (
 	"crypto/sha1"
+	"log/slog"
 	"os"
 	"strconv"
 
@@ -20,6 +21,7 @@ func ParseFile(path string) (*TorrentMetadata, error) {
 	}
 	err = ValidateTorrentMetadata(result)
 	if err != nil {
+		slog.Error("Can't validate torrent file, invalid metadata", "error", err)
 		return nil, err
 	}
 	result.Info.MultiFile = result.Info.Files != nil
@@ -28,6 +30,7 @@ func ParseFile(path string) (*TorrentMetadata, error) {
 	if err != nil {
 		return nil, err
 	}
+	slog.Info("Parsed file with success", "file", result)
 	return result, nil
 }
 

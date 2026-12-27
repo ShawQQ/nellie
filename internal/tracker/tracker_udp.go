@@ -6,6 +6,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"log/slog"
 	"math"
 	"net"
 	"net/url"
@@ -97,6 +98,7 @@ func NewUDPTrackerFromURL(announce string) (Tracker, error) {
 
 func (t *UDPTracker) Announce(ctx context.Context, req *TrackerRequest) (*AnnounceResponse, error) {
 	if req == nil {
+		slog.Error("Received a nil request in UDPTracker")
 		return nil, fmt.Errorf("nil request")
 	}
 	err := req.Validate()
@@ -112,7 +114,10 @@ func (t *UDPTracker) Announce(ctx context.Context, req *TrackerRequest) (*Announ
 		return nil, err
 	}
 	defer socket.close()
-	stop := context.AfterFunc(ctx, func() { socket.close() })
+	stop := context.AfterFunc(ctx, func() {
+		slog.InfoContext(ctx, "Closed UDP connection")
+		socket.close()
+	})
 	defer stop()
 
 	resp, err := t.exchange(socket, req)

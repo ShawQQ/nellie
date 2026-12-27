@@ -3,6 +3,7 @@ package torrent
 import (
 	"crypto/sha1"
 	"fmt"
+	"log/slog"
 	"math"
 	"strings"
 
@@ -42,7 +43,7 @@ type TorrentInfoFiles struct {
 }
 
 const (
-	maxPieceLength = 1 << 20 //massimo 1mb per pezzo
+	maxPieceLength = 16 << 20 //massimo 1mb per pezzo
 )
 
 func ValidateTorrentMetadata(metadata *TorrentMetadata) error {
@@ -51,6 +52,7 @@ func ValidateTorrentMetadata(metadata *TorrentMetadata) error {
 	}
 	total, err := validateInfo(&metadata.Info)
 	if err != nil {
+		slog.Error("Invalid metadata from torrent file", "metadata", metadata)
 		return err
 	}
 	metadata.TotalSize = total
