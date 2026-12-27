@@ -122,12 +122,11 @@ func (q *PieceQueue) Interesting(id peer.PeerId) bool {
 }
 
 func (q *PieceQueue) Acquire(id peer.PeerId, n int) ([]peer.BlockRequest, <-chan struct{}, error) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
 	if q.remaining == 0 {
 		return nil, nil, ErrCompleted
 	}
-
-	q.mu.Lock()
-	defer q.mu.Unlock()
 	has, err := q.inQueue(id)
 	if err != nil {
 		return nil, nil, err
