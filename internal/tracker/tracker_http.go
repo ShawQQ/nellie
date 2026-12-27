@@ -18,7 +18,7 @@ import (
 
 const (
 	defaultTimeout = 15 * time.Second
-	maxReponseSize = 1 << 20 //1mb massimo,
+	maxReponseSize = 16 << 20
 	userAgent      = "nellie-torrent"
 )
 
