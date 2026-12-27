@@ -2,6 +2,7 @@ package pool
 
 import (
 	"context"
+	"log/slog"
 	"sync"
 	"time"
 
@@ -29,7 +30,7 @@ func NewPool(cfg PoolConfig) (*Pool, error) {
 	if cfg.IdleTimeout <= 0 {
 		cfg.IdleTimeout = defaultIdleTimeout
 	}
-
+	slog.Info("Created new pool", "pool_config", cfg)
 	return &Pool{Config: cfg}, nil
 }
 
@@ -77,6 +78,7 @@ func (p *Pool) Run(ctx context.Context, peers []peer.Peer) error {
 	if cause != nil {
 		return cause
 	}
+	slog.ErrorContext(ctx, "No peer available")
 	return &PoolError{Msg: "no peer available"}
 }
 
@@ -91,7 +93,10 @@ func (p *Pool) serve(ctx context.Context, abort context.CancelCauseFunc, remote 
 	}
 	conn := res.Conn
 	defer conn.Close()
-	stop := context.AfterFunc(ctx, func() { conn.Close() })
+	stop := context.AfterFunc(ctx, func() {
+		slog.InfoContext(ctx, "Peer connection closed")
+		conn.Close()
+	})
 	defer stop()
 	err = conn.SetDeadline(time.Time{})
 	if err != nil {

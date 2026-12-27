@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net"
 	"os"
 	"time"
@@ -122,6 +123,7 @@ func (w *worker) register(first *peer.Message) error {
 		}
 		w.remote.Bitfield = *b
 	}
+	slog.Info("Added peer for worker", "worker", w, "peer", w.remote.PeerId)
 	return w.pool.Config.Queue.AddPeer(w.remote)
 }
 

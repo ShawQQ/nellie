@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"log/slog"
 	"net"
 	"time"
 
@@ -195,6 +196,7 @@ func (m *HandshakeMachine) readHandshake() (*peer.Handshake, error) {
 
 // cleanup state machine dopo un errore
 func (m *HandshakeMachine) fail() {
+	slog.Error("Handshake failed", "handshake", m)
 	if m.Conn != nil {
 		m.Conn.Close()
 		m.Conn = nil
