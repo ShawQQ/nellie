@@ -43,7 +43,7 @@ type TorrentInfoFiles struct {
 }
 
 const (
-	maxPieceLength = 16 << 20 //massimo 1mb per pezzo
+	maxPieceLength = 16 << 20
 )
 
 func ValidateTorrentMetadata(metadata *TorrentMetadata) error {
