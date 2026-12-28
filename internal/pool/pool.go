@@ -79,7 +79,7 @@ func (p *Pool) Run(ctx context.Context, peers []peer.Peer) error {
 		return cause
 	}
 	slog.ErrorContext(ctx, "No peer available")
-	return &PoolError{Msg: "no peer available"}
+	return ErrNoPeer
 }
 
 func (p *Pool) serve(ctx context.Context, abort context.CancelCauseFunc, remote peer.Peer) error {
