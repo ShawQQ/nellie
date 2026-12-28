@@ -48,6 +48,9 @@ type dialFunc func(context.Context, *peer.Peer) (net.Conn, error)
 func (f dialFunc) DialContext(ctx context.Context, p *peer.Peer) (net.Conn, error) {
 	return f(ctx, p)
 }
+func (f dialFunc) Timeout() time.Duration {
+	return 0
+}
 
 type fixture struct {
 	content []byte

@@ -10,13 +10,21 @@ import (
 
 type Dialer interface {
 	DialContext(ctx context.Context, remote *peer.Peer) (net.Conn, error)
+	Timeout() time.Duration
 }
 
 type TCPDialer struct {
-	Timeout time.Duration
+	timeout time.Duration
+}
+
+func NewTCPDialer(timeout time.Duration) *TCPDialer {
+	return &TCPDialer{timeout: timeout}
+}
+func (d *TCPDialer) Timeout() time.Duration {
+	return d.timeout
 }
 
 func (d *TCPDialer) DialContext(ctx context.Context, remote *peer.Peer) (net.Conn, error) {
-	nd := net.Dialer{Timeout: d.Timeout}
+	nd := net.Dialer{Timeout: d.Timeout()}
 	return nd.DialContext(ctx, "tcp", remote.String())
 }
