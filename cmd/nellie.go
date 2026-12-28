@@ -42,7 +42,7 @@ func run(path, dir string) error {
 		return err
 	}
 	s := t.Stat()
-	fmt.Printf("torrent:   %s\n: %x\ndimensione: %d byte\n", s.Name, s.Total)
+	fmt.Printf("torrent:   %s\ndimensione: %d byte\n", s.Name, s.Total)
 
 	ticker := time.NewTicker(time.Second)
 	defer ticker.Stop()

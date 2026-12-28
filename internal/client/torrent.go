@@ -140,7 +140,7 @@ func (t *Torrent) run(ctx context.Context) {
 
 	farewell, cancel := context.WithTimeout(context.WithoutCancel(ctx), farewellTimeout)
 	defer cancel()
-	event := tracker.EventStarted
+	event := tracker.EventCompleted
 	if err != nil {
 		event = tracker.EventStopped
 	}
@@ -157,7 +157,7 @@ func (t *Torrent) download(ctx context.Context) (started bool, err error) {
 			started = true
 			event = tracker.EventNone
 			before := t.Stat().Downloaded
-			err := t.Pool.Run(ctx, resp.Peers)
+			err = t.Pool.Run(ctx, resp.Peers)
 			if err == nil {
 				return started, nil
 			}
