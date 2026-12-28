@@ -77,7 +77,7 @@ func (c *Client) Add(path string) (*Torrent, error) {
 	c.Torrents[meta.InfoHash] = t
 	ctx, cancel := context.WithCancel(c.ctx)
 	t.Cancel = cancel
-	t.run(ctx)
+	go t.run(ctx)
 	return t, nil
 }
 
@@ -86,7 +86,7 @@ func (c *Client) Remove(infoHash [sha1.Size]byte) error {
 	t, ok := c.Torrents[infoHash]
 	if !ok {
 		slog.Warn("requested invalid info hash", "info_hash", infoHash)
-		return &ClientError{Msg: fmt.Sprint("torrent with info hash %s not found", infoHash)}
+		return &ClientError{Msg: fmt.Sprintf("torrent with info hash %s not found", infoHash)}
 	}
 	delete(c.Torrents, infoHash)
 	t.Cancel()
