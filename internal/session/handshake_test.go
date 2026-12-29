@@ -78,6 +78,9 @@ type dialFunc func(context.Context, *peer.Peer) (net.Conn, error)
 func (f dialFunc) DialContext(ctx context.Context, p *peer.Peer) (net.Conn, error) {
 	return f(ctx, p)
 }
+func (f dialFunc) Timeout() time.Duration {
+	return 0
+}
 
 func dialTo(c net.Conn) dialer.Dialer {
 	return dialFunc(func(context.Context, *peer.Peer) (net.Conn, error) { return c, nil })
@@ -365,7 +368,7 @@ func TestTCP(t *testing.T) {
 	addr := l.Addr().(*net.TCPAddr).AddrPort()
 	remote := &peer.Peer{IP: addr.Addr(), Port: addr.Port()}
 	res, err := NewHandshakeMachine(context.Background(), remote,
-		config(&dialer.TCPDialer{Timeout: time.Second})).Run()
+		config(dialer.NewTCPDialer(time.Second))).Run()
 	if err != nil {
 		t.Fatal(err)
 	}

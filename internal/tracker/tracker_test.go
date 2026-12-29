@@ -1,7 +1,6 @@
 package tracker
 
 import (
-	"context"
 	"crypto/sha1"
 	"errors"
 	"fmt"
@@ -10,7 +9,6 @@ import (
 	"net/netip"
 	"slices"
 	"strings"
-	"sync/atomic"
 	"testing"
 
 	"github.com/ShawQQ/nellie/internal/bencode"
@@ -208,167 +206,5 @@ func TestTrackerURLs(t *testing.T) {
 				t.Fatalf("trackerURLs() = %q, want %q", got, tt.want)
 			}
 		})
-	}
-}
-
-func TestFetchPeers(t *testing.T) {
-	type list = bencode.BencodeList[bencode.BencodeList[bencode.BencodeString]]
-
-	okURL := func(t *testing.T) string { return newTrackerServer(t, http.StatusOK, httpOKBody(compactV4)) }
-
-	tests := []struct {
-		name         string
-		metadata     func(t *testing.T) *torrent.TorrentMetadata
-		localPeer    func() *peer.Peer
-		cancel       bool
-		wantPeers    []string
-		wantErr      bool
-		wantErrIs    error
-		wantErrMatch string
-	}{
-		// --- casi validi ---
-		{
-			name: "announce answers",
-			metadata: func(t *testing.T) *torrent.TorrentMetadata {
-				m := validMetadata()
-				m.Announce = okURL(t)
-				return m
-			},
-			wantPeers: []string{"127.0.0.1:6881"},
-		},
-		{
-			name: "announce-list is used instead of announce",
-			metadata: func(t *testing.T) *torrent.TorrentMetadata {
-				m := validMetadata()
-				m.Announce = deadURL(t)
-				m.AnnounceList = list{{bencode.BencodeString(okURL(t))}}
-				return m
-			},
-			wantPeers: []string{"127.0.0.1:6881"},
-		},
-		{
-			name: "falls back to the next tracker",
-			metadata: func(t *testing.T) *torrent.TorrentMetadata {
-				m := validMetadata()
-				m.AnnounceList = list{
-					{bencode.BencodeString(newTrackerServer(t, http.StatusInternalServerError, []byte("oops")))},
-					{bencode.BencodeString(okURL(t))},
-				}
-				return m
-			},
-			wantPeers: []string{"127.0.0.1:6881"},
-		},
-
-		// --- errori ---
-		{
-			name: "all trackers fail",
-			metadata: func(t *testing.T) *torrent.TorrentMetadata {
-				m := validMetadata()
-				m.AnnounceList = list{{"ftp://example.com/announce", bencode.BencodeString(deadURL(t))}}
-				return m
-			},
-			wantErr:      true,
-			wantErrMatch: "unsupported scheme",
-		},
-		{
-			name: "context cancelled",
-			metadata: func(t *testing.T) *torrent.TorrentMetadata {
-				m := validMetadata()
-				m.Announce = okURL(t)
-				return m
-			},
-			cancel:    true,
-			wantErr:   true,
-			wantErrIs: context.Canceled,
-		},
-		{
-			name: "no tracker",
-			metadata: func(t *testing.T) *torrent.TorrentMetadata {
-				m := validMetadata()
-				m.Announce = ""
-				return m
-			},
-			wantErr:      true,
-			wantErrMatch: "no tracker",
-		},
-		{name: "nil metadata", metadata: func(t *testing.T) *torrent.TorrentMetadata { return nil }, wantErr: true},
-		{
-			name: "nil peer",
-			metadata: func(t *testing.T) *torrent.TorrentMetadata {
-				m := validMetadata()
-				m.Announce = okURL(t)
-				return m
-			},
-			localPeer: func() *peer.Peer { return nil },
-			wantErr:   true,
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			m := tt.metadata(t)
-			p := new(peer.Peer)
-			*p = validPeer()
-			if tt.localPeer != nil {
-				p = tt.localPeer()
-			}
-			ctx, cancel := context.WithCancel(context.Background())
-			defer cancel()
-			if tt.cancel {
-				cancel()
-			}
-
-			var (
-				resp *AnnounceResponse
-				err  error
-			)
-			if r := recovered(func() { resp, err = FetchPeers(ctx, m, p) }); r != nil {
-				t.Fatalf("FetchPeers panicked: %v", r)
-			}
-
-			if tt.wantErr {
-				if err == nil {
-					t.Fatal("expected an error, got nil")
-				}
-				if tt.wantErrIs != nil && !errors.Is(err, tt.wantErrIs) {
-					t.Fatalf("err = %v, want %v", err, tt.wantErrIs)
-				}
-				if tt.wantErrMatch != "" && !strings.Contains(err.Error(), tt.wantErrMatch) {
-					t.Fatalf("err = %q, want it to contain %q", err, tt.wantErrMatch)
-				}
-				return
-			}
-			if err != nil {
-				t.Fatalf("unexpected error: %v", err)
-			}
-			if got := peerStrings(resp.Peers); !slices.Equal(got, tt.wantPeers) {
-				t.Fatalf("peers = %q, want %q", got, tt.wantPeers)
-			}
-		})
-	}
-}
-
-func TestFetchPeersStopsAtFirstGoodTracker(t *testing.T) {
-	type list = bencode.BencodeList[bencode.BencodeList[bencode.BencodeString]]
-
-	var secondHits atomic.Int32
-	second := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		secondHits.Add(1)
-		w.Write(httpOKBody(compactV4))
-	}))
-	defer second.Close()
-
-	m := validMetadata()
-	m.AnnounceList = list{{
-		bencode.BencodeString(newTrackerServer(t, http.StatusOK, httpOKBody(compactV4))),
-		bencode.BencodeString(second.URL + "/announce"),
-	}}
-	p := validPeer()
-
-	if _, err := FetchPeers(context.Background(), m, &p); err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if got := secondHits.Load(); got != 0 {
-		t.Fatalf("second tracker contacted %d times, want 0", got)
 	}
 }

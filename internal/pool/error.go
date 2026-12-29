@@ -9,3 +9,5 @@ type PoolError struct {
 func (e *PoolError) Error() string {
 	return fmt.Sprintf("worker's pool error: %s", e.Msg)
 }
+
+var ErrNoPeer = &PoolError{Msg: "no peer available"}
