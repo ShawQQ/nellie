@@ -20,7 +20,6 @@ type TorrentMetadata struct {
 	Encoding     bencode.BencodeString                                           `bencode:"encoding"`
 	UrlList      bencode.BencodeList[bencode.BencodeString]                      `bencode:"url-list"`
 	HttpSeeds    bencode.BencodeList[bencode.BencodeString]                      `bencode:"httpseeds"`
-	Nodes        bencode.BencodeList[bencode.BencodeString]                      `bencode:"nodes"`
 	InfoHash     [sha1.Size]byte
 	TotalSize    uint64
 }
