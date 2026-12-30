@@ -43,9 +43,9 @@ func (m *memoryWriter) WriteAt(b []byte, off int64) (int, error) {
 	return copy(m.data[off:], b), nil
 }
 
-type dialFunc func(context.Context, *peer.Peer) (net.Conn, error)
+type dialFunc func(context.Context, string) (net.Conn, error)
 
-func (f dialFunc) DialContext(ctx context.Context, p *peer.Peer) (net.Conn, error) {
+func (f dialFunc) DialContext(ctx context.Context, p string) (net.Conn, error) {
 	return f(ctx, p)
 }
 func (f dialFunc) Timeout() time.Duration {
@@ -84,7 +84,7 @@ func newFixture(t *testing.T) *fixture {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	var d dialer.Dialer = dialFunc(func(context.Context, *peer.Peer) (net.Conn, error) {
+	var d dialer.Dialer = dialFunc(func(context.Context, string) (net.Conn, error) {
 		return nil, errors.New("unreachable")
 	})
 	return &fixture{content: content, out: out, cfg: PoolConfig{
@@ -149,9 +149,9 @@ func (f *fixture) seeders(t *testing.T, behaviors ...behavior) []peer.Peer {
 			}
 		}()
 	}
-	var d dialer.Dialer = dialFunc(func(ctx context.Context, p *peer.Peer) (net.Conn, error) {
+	var d dialer.Dialer = dialFunc(func(ctx context.Context, p string) (net.Conn, error) {
 		var nd net.Dialer
-		return nd.DialContext(ctx, "tcp", addresses[p.String()])
+		return nd.DialContext(ctx, "tcp", addresses[p])
 	})
 	f.cfg.Dialer = d
 	return peers
@@ -253,7 +253,7 @@ func countingDialer(cfg *PoolConfig) (total, peak *int) {
 	var mu sync.Mutex
 	var active int
 	total, peak = new(int), new(int)
-	var d dialer.Dialer = dialFunc(func(context.Context, *peer.Peer) (net.Conn, error) {
+	var d dialer.Dialer = dialFunc(func(context.Context, string) (net.Conn, error) {
 		mu.Lock()
 		*total++
 		active++
@@ -291,7 +291,7 @@ func TestPoolSkipsDuplicatePeers(t *testing.T) {
 
 func TestPoolCancel(t *testing.T) {
 	f := newFixture(t)
-	var d dialer.Dialer = dialFunc(func(ctx context.Context, _ *peer.Peer) (net.Conn, error) {
+	var d dialer.Dialer = dialFunc(func(ctx context.Context, _ string) (net.Conn, error) {
 		<-ctx.Done()
 		return nil, ctx.Err()
 	})
