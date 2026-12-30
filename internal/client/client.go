@@ -16,7 +16,7 @@ import (
 )
 
 const (
-	peerIdPrefix    = "tprefix"
+	peerIdPrefix    = "nellie-" //richiesto da BEP 3
 	listenPort      = 6881
 	dialTimeout     = 10 * time.Second
 	defaultRetryMin = 15 * time.Second
