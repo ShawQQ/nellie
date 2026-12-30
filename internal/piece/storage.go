@@ -15,7 +15,7 @@ type StoreFunc func(b *peer.Block) error
 type PieceStorage struct {
 	mu          sync.Mutex
 	hashes      string
-	pieceLenght uint64
+	pieceLength uint64
 	total       uint64
 	pending     map[uint32][]byte
 	out         io.WriterAt
@@ -27,7 +27,7 @@ func NewPieceStorage(m *torrent.TorrentMetadata, out io.WriterAt) (*PieceStorage
 	}
 	return &PieceStorage{
 		hashes:      string(m.Info.Pieces),
-		pieceLenght: uint64(m.Info.PieceLength),
+		pieceLength: uint64(m.Info.PieceLength),
 		total:       m.TotalSize,
 		pending:     make(map[uint32][]byte),
 		out:         out,
@@ -37,11 +37,11 @@ func NewPieceStorage(m *torrent.TorrentMetadata, out io.WriterAt) (*PieceStorage
 func (s *PieceStorage) Store(b *peer.Block) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	start := uint64(b.Index) * s.pieceLenght
+	start := uint64(b.Index) * s.pieceLength
 	if start >= s.total {
 		return &PieceStorageError{Msg: "piece index out of range"}
 	}
-	size := min(s.pieceLenght, s.total-start)
+	size := min(s.pieceLength, s.total-start)
 	if uint64(b.Begin)+uint64(len(b.Data)) > size {
 		return &PieceStorageError{Msg: "invalid block size, overflows piece"}
 	}
@@ -68,7 +68,7 @@ func (s *PieceStorage) Verify(index uint32) ([]byte, error) {
 		return nil, ErrHashMismatch
 	}
 	if s.out != nil {
-		_, err := s.out.WriteAt(buf, int64(uint64(index)*s.pieceLenght))
+		_, err := s.out.WriteAt(buf, int64(uint64(index)*s.pieceLength))
 		if err != nil {
 			return nil, &PieceStorageError{Msg: fmt.Sprintf("can't write piece %d, got: %s", index, err)}
 		}

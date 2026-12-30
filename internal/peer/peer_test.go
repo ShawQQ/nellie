@@ -195,7 +195,7 @@ func TestDecodePeers(t *testing.T) {
 }
 
 func TestDecodePeersPeerID(t *testing.T) {
-	id := make([]byte, PeerIdLenght)
+	id := make([]byte, PeerIdLength)
 	for i := range id {
 		id[i] = byte(i + 1)
 	}
@@ -212,7 +212,7 @@ func TestDecodePeersPeerID(t *testing.T) {
 	if string(peers[0].PeerId[:]) != string(id) {
 		t.Errorf("peer id = %v, want %v", peers[0].PeerId, id)
 	}
-	if peers[1].PeerId != ([PeerIdLenght]byte{}) {
+	if peers[1].PeerId != ([PeerIdLength]byte{}) {
 		t.Errorf("peer without id must have a zero id, got %v", peers[1].PeerId)
 	}
 }

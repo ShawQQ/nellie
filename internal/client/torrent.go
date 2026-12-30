@@ -81,7 +81,7 @@ func NewTorrent(meta *torrent.TorrentMetadata, announcer *tracker.Announcer, cli
 	t.Pool, err = pool.NewPool(pool.PoolConfig{
 		Queue:            queue,
 		Storage:          storage,
-		Dialer:           &client.Dialer,
+		Dialer:           client.Dialer,
 		Handshake:        peer.NewHandshake(meta.InfoHash, client.Local.PeerId),
 		NumPieces:        len(meta.Info.Pieces) / sha1.Size,
 		HandshakeTimeout: client.Dialer.Timeout(),

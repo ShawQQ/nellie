@@ -66,7 +66,7 @@ func acquire(t *testing.T, q *PieceQueue, id peer.PeerId, n int) []peer.BlockReq
 }
 
 func blockFor(r peer.BlockRequest) *peer.Block {
-	return &peer.Block{Index: r.Index, Begin: r.Begin, Data: make([]byte, r.Lenght)}
+	return &peer.Block{Index: r.Index, Begin: r.Begin, Data: make([]byte, r.Length)}
 }
 
 func noStore(*peer.Block) error { return nil }
@@ -115,7 +115,7 @@ func TestQueueCoversWholeTorrent(t *testing.T) {
 			addPeer(t, q, idA)
 			var sum uint64
 			for _, r := range acquire(t, q, idA, 100) {
-				sum += uint64(r.Lenght)
+				sum += uint64(r.Length)
 			}
 			if sum != tt.total {
 				t.Errorf("requested %d byte, want %d", sum, tt.total)
@@ -276,7 +276,7 @@ func TestReceiveRejects(t *testing.T) {
 		"nil block":     {id: idA},
 		"other peer":    {id: idB, block: blockFor(req)},
 		"wrong length":  {id: idA, block: &peer.Block{Data: make([]byte, 1)}},
-		"out of range":  {id: idA, block: &peer.Block{Index: 1 << 31, Data: make([]byte, req.Lenght)}},
+		"out of range":  {id: idA, block: &peer.Block{Index: 1 << 31, Data: make([]byte, req.Length)}},
 		"not requested": {id: idA, block: &peer.Block{Begin: peer.BlockSize, Data: make([]byte, peer.BlockSize)}},
 	}
 	for name, tt := range tests {

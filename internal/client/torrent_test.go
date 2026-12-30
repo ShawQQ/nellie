@@ -102,7 +102,7 @@ func TestNewTorrent(t *testing.T) {
 	if cfg.Handshake.InfoHash != tr.InfoHash || cfg.Handshake.PeerId != tr.Client.Local.PeerId {
 		t.Errorf("unexpected handshake: %+v", cfg.Handshake)
 	}
-	if cfg.Dialer != &tr.Client.Dialer || cfg.HandshakeTimeout != dialTimeout {
+	if cfg.Dialer != tr.Client.Dialer || cfg.HandshakeTimeout != dialTimeout {
 		t.Errorf("dialer of the client not used")
 	}
 	if s := tr.Stat(); s.State != StateDownloading || s.Downloaded != 0 || s.Err != nil {

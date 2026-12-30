@@ -46,7 +46,7 @@ func (id MessageID) String() string {
 	}
 }
 
-func (id MessageID) PayloadLenght() int {
+func (id MessageID) PayloadLength() int {
 	switch id {
 	case MsgChoke, MsgUnchoke, MsgInterested, MsgNotInterested:
 		return 0
@@ -60,8 +60,8 @@ func (id MessageID) PayloadLenght() int {
 }
 
 const (
-	LenghtPrefixSize = 4
-	MaxMessageLenght = 1 << 20
+	LengthPrefixSize = 4
+	MaxMessageLength = 1 << 20
 )
 
 type Message struct {
@@ -124,10 +124,10 @@ func (m *Message) Validate() error {
 
 func (m *Message) ValidateHeader() error {
 	payloadLen := len(m.Payload)
-	if 1+payloadLen > MaxMessageLenght {
-		return &MessageError{Msg: fmt.Sprintf("message too long, have %d byte, maximum %d byte", payloadLen, MaxMessageLenght)}
+	if 1+payloadLen > MaxMessageLength {
+		return &MessageError{Msg: fmt.Sprintf("message too long, have %d byte, maximum %d byte", payloadLen, MaxMessageLength)}
 	}
-	want := m.ID.PayloadLenght()
+	want := m.ID.PayloadLength()
 	if want != -1 && payloadLen != want {
 		return &MessageError{Msg: fmt.Sprintf("message has wrong payload size, got %d byte, expected %d byte", payloadLen, want)}
 	}
@@ -143,13 +143,13 @@ func (m *Message) Marshal() ([]byte, error) {
 		return nil, err
 	}
 	if m.KeepAlive {
-		return make([]byte, LenghtPrefixSize), nil
+		return make([]byte, LengthPrefixSize), nil
 	}
 	payloadLen := len(m.Payload)
-	buf := make([]byte, LenghtPrefixSize+1+payloadLen)
+	buf := make([]byte, LengthPrefixSize+1+payloadLen)
 	binary.BigEndian.PutUint32(buf, uint32(1+payloadLen))
-	buf[LenghtPrefixSize] = byte(m.ID)
-	copy(buf[LenghtPrefixSize+1:], m.Payload)
+	buf[LengthPrefixSize] = byte(m.ID)
+	copy(buf[LengthPrefixSize+1:], m.Payload)
 	return buf, nil
 }
 

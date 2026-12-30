@@ -30,11 +30,11 @@ func sampleMessages() []struct {
 		{"not interested", NewNotInterestedMessage(), frame(3)},
 		{"have", NewHaveMessage(7), frame(4, 0, 0, 0, 7)},
 		{"bitfield", NewBitfieldMessage(&Bitfield{Bits: []byte{0xA0, 0x80}, NumPieces: 9}), frame(5, 0xA0, 0x80)},
-		{"request", NewRequestMessage(&BlockRequest{Index: 1, Begin: 16384, Lenght: 16384}),
+		{"request", NewRequestMessage(&BlockRequest{Index: 1, Begin: 16384, Length: 16384}),
 			frame(6, 0, 0, 0, 1, 0, 0, 0x40, 0, 0, 0, 0x40, 0)},
 		{"piece", NewPieceMessage(&Block{Index: 3, Begin: 4, Data: []byte("hi")}),
 			frame(7, 0, 0, 0, 3, 0, 0, 0, 4, 'h', 'i')},
-		{"cancel", NewCancelMessage(&BlockRequest{Index: 2, Begin: 0, Lenght: 5}),
+		{"cancel", NewCancelMessage(&BlockRequest{Index: 2, Begin: 0, Length: 5}),
 			frame(8, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 5)},
 		{"id sconosciuto (estensione)", NewMessage(20, []byte{1, 2}), frame(20, 1, 2)},
 	}
@@ -59,7 +59,7 @@ func TestMessageIDString(t *testing.T) {
 	}
 }
 
-func TestMessageIDPayloadLenght(t *testing.T) {
+func TestMessageIDPayloadLength(t *testing.T) {
 	tests := []struct {
 		id   MessageID
 		want int
@@ -77,8 +77,8 @@ func TestMessageIDPayloadLenght(t *testing.T) {
 		{MessageID(255), -1},
 	}
 	for _, tt := range tests {
-		if got := tt.id.PayloadLenght(); got != tt.want {
-			t.Errorf("%s.PayloadLenght() = %d, want %d", tt.id, got, tt.want)
+		if got := tt.id.PayloadLength(); got != tt.want {
+			t.Errorf("%s.PayloadLength() = %d, want %d", tt.id, got, tt.want)
 		}
 	}
 }
@@ -170,8 +170,8 @@ func TestMessageValidate(t *testing.T) {
 		{"id sconosciuto", NewMessage(20, make([]byte, 100)), false},
 
 		// il limite riguarda id + payload
-		{"al limite massimo", NewMessage(MsgBitfield, make([]byte, MaxMessageLenght-1)), false},
-		{"oltre il limite massimo", NewMessage(MsgBitfield, make([]byte, MaxMessageLenght)), true},
+		{"al limite massimo", NewMessage(MsgBitfield, make([]byte, MaxMessageLength-1)), false},
+		{"oltre il limite massimo", NewMessage(MsgBitfield, make([]byte, MaxMessageLength)), true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -219,7 +219,7 @@ func TestParseMessage(t *testing.T) {
 		{name: "choke con payload", body: []byte{0, 9}, wantErr: true},
 		{name: "have troppo corto", body: []byte{4, 0, 0}, wantErr: true},
 		{name: "piece troppo corto", body: []byte{7, 0, 0, 0, 0}, wantErr: true},
-		{name: "oltre il limite", body: append([]byte{byte(MsgBitfield)}, make([]byte, MaxMessageLenght)...), wantErr: true},
+		{name: "oltre il limite", body: append([]byte{byte(MsgBitfield)}, make([]byte, MaxMessageLength)...), wantErr: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -272,7 +272,7 @@ func TestMessageConversions(t *testing.T) {
 	})
 
 	t.Run("ToRequest", func(t *testing.T) {
-		want := BlockRequest{Index: 5, Begin: 32768, Lenght: 16384}
+		want := BlockRequest{Index: 5, Begin: 32768, Length: 16384}
 
 		got, err := NewRequestMessage(&want).ToRequest()
 

@@ -229,7 +229,7 @@ func serve(conn net.Conn, infoHash [sha1.Size]byte, b behavior, onRequest func()
 				return
 			}
 			start := int(r.Index)*testPieceLen + int(r.Begin)
-			data := content[start : start+int(r.Lenght)]
+			data := content[start : start+int(r.Length)]
 			session.WriteMessage(conn, peer.NewPieceMessage(&peer.Block{Index: r.Index, Begin: r.Begin, Data: data}))
 			sent++
 		}

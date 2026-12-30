@@ -90,7 +90,7 @@ func newFixture(t *testing.T) *fixture {
 	return &fixture{content: content, out: out, cfg: PoolConfig{
 		Queue:          queue,
 		Storage:        storage,
-		Dialer:         &d,
+		Dialer:         d,
 		Handshake:      peer.NewHandshake(infoHash, peer.PeerId{99}),
 		NumPieces:      len(hashes) / sha1.Size,
 		RequestTimeout: 500 * time.Millisecond,
@@ -153,7 +153,7 @@ func (f *fixture) seeders(t *testing.T, behaviors ...behavior) []peer.Peer {
 		var nd net.Dialer
 		return nd.DialContext(ctx, "tcp", addresses[p.String()])
 	})
-	f.cfg.Dialer = &d
+	f.cfg.Dialer = d
 	return peers
 }
 
@@ -193,7 +193,7 @@ func (f *fixture) serve(conn net.Conn, id peer.PeerId, b behavior) {
 				return
 			}
 			start := int(r.Index)*testPieceLen + int(r.Begin)
-			data := bytes.Clone(f.content[start : start+int(r.Lenght)])
+			data := bytes.Clone(f.content[start : start+int(r.Length)])
 			if b == corrupt || b == corruptOnce && sent == 0 {
 				data[0]++
 			}
@@ -265,7 +265,7 @@ func countingDialer(cfg *PoolConfig) (total, peak *int) {
 		mu.Unlock()
 		return nil, errors.New("unreachable")
 	})
-	cfg.Dialer = &d
+	cfg.Dialer = d
 	return total, peak
 }
 
@@ -295,7 +295,7 @@ func TestPoolCancel(t *testing.T) {
 		<-ctx.Done()
 		return nil, ctx.Err()
 	})
-	f.cfg.Dialer = &d
+	f.cfg.Dialer = d
 	f.cfg.MaxPeers = 1
 	p, err := NewPool(f.cfg)
 	if err != nil {

@@ -45,7 +45,7 @@ func TestNewPieceBlocks(t *testing.T) {
 				t.Fatalf("blocks %d, free %d, missing %d, inflight %d, want %d blocks", len(p.blocks), p.free, p.missing, p.inflight, n)
 			}
 			for i, length := range tt.blocks {
-				want := peer.BlockRequest{Index: 3, Begin: uint32(i) * peer.BlockSize, Lenght: length}
+				want := peer.BlockRequest{Index: 3, Begin: uint32(i) * peer.BlockSize, Length: length}
 				if got := p.request(i); got != want {
 					t.Errorf("request(%d) = %+v, want %+v", i, got, want)
 				}
@@ -93,10 +93,10 @@ func TestPiecePending(t *testing.T) {
 	}{
 		"requested":     {owner: owner, req: req, want: true},
 		"other owner":   {owner: peer.PeerId{2}, req: req},
-		"wrong length":  {owner: owner, req: peer.BlockRequest{Begin: req.Begin, Lenght: 1}},
-		"misaligned":    {owner: owner, req: peer.BlockRequest{Begin: 1, Lenght: req.Lenght}},
-		"wrong piece":   {owner: owner, req: peer.BlockRequest{Index: 1, Lenght: req.Lenght}},
-		"out of range":  {owner: owner, req: peer.BlockRequest{Begin: 8 * peer.BlockSize, Lenght: req.Lenght}},
+		"wrong length":  {owner: owner, req: peer.BlockRequest{Begin: req.Begin, Length: 1}},
+		"misaligned":    {owner: owner, req: peer.BlockRequest{Begin: 1, Length: req.Length}},
+		"wrong piece":   {owner: owner, req: peer.BlockRequest{Index: 1, Length: req.Length}},
+		"out of range":  {owner: owner, req: peer.BlockRequest{Begin: 8 * peer.BlockSize, Length: req.Length}},
 		"never claimed": {owner: owner, req: p.request(1)},
 	}
 	for name, tt := range tests {
