@@ -231,7 +231,6 @@ func TestValidateTorrentMetadata(t *testing.T) {
 			wantErr: true,
 		},
 		{name: "meta version 3 unsupported", base: validSingleFile, mutate: func(m *TorrentMetadata) { m.Info.MetaVersion = 3 }, wantErr: true},
-		{name: "meta version 255 unsupported", base: validSingleFile, mutate: func(m *TorrentMetadata) { m.Info.MetaVersion = 255 }, wantErr: true},
 	}
 
 	for _, tt := range tests {
@@ -379,7 +378,7 @@ func TestValidateContents(t *testing.T) {
 func TestValidateMetaVersion(t *testing.T) {
 	tests := []struct {
 		name    string
-		version uint8
+		version int8
 		pieces  bencode.BencodeString
 		wantErr bool
 	}{
