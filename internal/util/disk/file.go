@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"log/slog"
 	"math"
 	"os"
@@ -45,6 +46,14 @@ func Open(dir string, m *torrent.TorrentMetadata) (*Files, error) {
 		return nil, err
 	}
 	f := &Files{root: root, entries: entries, total: total}
+	//controlla che le entries siano scrivibili su disco senza corrompere file già presenti
+	for _, e := range entries {
+		err = f.check(e)
+		if err != nil {
+			root.Close()
+			return nil, err
+		}
+	}
 	for _, e := range entries {
 		err = f.allocate(e)
 		if err != nil {
@@ -53,6 +62,21 @@ func Open(dir string, m *torrent.TorrentMetadata) (*Files, error) {
 		}
 	}
 	return f, nil
+}
+
+// verifica che il file, se già presente, possa essere usato senza perdere dati
+func (f *Files) check(e entry) error {
+	info, err := f.root.Stat(e.path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if !info.Mode().IsRegular() || (info.Size() != 0 && info.Size() != e.length) {
+		return ErrFileConflict
+	}
+	return nil
 }
 
 func layout(m *torrent.TorrentMetadata) ([]entry, int64, error) {
