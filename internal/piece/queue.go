@@ -26,8 +26,8 @@ func NewPieceQueue(m *torrent.TorrentMetadata) (*PieceQueue, error) {
 	if m.Info.PieceLength <= 0 || m.TotalSize == 0 {
 		return nil, &PieceError{Msg: "invalid piece size in metadata"}
 	}
-	lenght := uint64(m.Info.PieceLength)
-	count := int((m.TotalSize-1)/lenght + 1)
+	length := uint64(m.Info.PieceLength)
+	count := int((m.TotalSize-1)/length + 1)
 	q := &PieceQueue{
 		pieces:    make([]*piece, count),
 		peers:     make(map[peer.PeerId]*peer.Bitfield),
@@ -38,7 +38,7 @@ func NewPieceQueue(m *torrent.TorrentMetadata) (*PieceQueue, error) {
 		done:      make(chan struct{}),
 	}
 	for i := range q.pieces {
-		q.pieces[i] = newPiece(i, min(lenght, m.TotalSize-uint64(i)*lenght))
+		q.pieces[i] = newPiece(i, min(length, m.TotalSize-uint64(i)*length))
 	}
 	return q, nil
 }
@@ -254,7 +254,7 @@ func (q *PieceQueue) claim(id peer.PeerId, block *peer.Block) (*piece, int, erro
 	pending := peer.BlockRequest{
 		Index:  block.Index,
 		Begin:  block.Begin,
-		Lenght: uint32(len(block.Data)),
+		Length: uint32(len(block.Data)),
 	}
 	i, ok := p.pending(id, pending)
 	if !ok {

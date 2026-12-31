@@ -243,12 +243,13 @@ func TestDecodeHTTPResponse(t *testing.T) {
 			wantInterval: 60 * time.Second,
 			wantPeers:    []string{"127.0.0.1:6881"},
 		},
-
-		// --- errori ---
 		{name: "failure reason", body: "d14:failure reason9:not founde", wantErr: true, wantErrMsg: "not found"},
 		{name: "malformed compact length", body: "d8:intervali60e5:peers5:abcdee", wantErr: true},
 		{name: "not bencode", body: "<html>nope</html>", wantErr: true},
 		{name: "empty body", body: "", wantErr: true},
+		{name: "both peer lists empty", body: "d8:intervali60e5:peers0:6:peers60:e", wantInterval: 60 * time.Second},
+		{name: "no peer keys", body: "d8:intervali60ee", wantInterval: 60 * time.Second},
+		{name: "only peers6", body: "d8:intervali60e6:peers618:" + string(compactV6) + "e", wantInterval: 60 * time.Second, wantPeers: []string{"[::1]:80"}},
 	}
 
 	for _, tt := range tests {

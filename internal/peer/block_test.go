@@ -14,10 +14,10 @@ func TestBlockRequestMarshal(t *testing.T) {
 		want []byte
 	}{
 		{"zeri", BlockRequest{}, make([]byte, 12)},
-		{"valori tipici", BlockRequest{Index: 1, Begin: 16384, Lenght: 16384}, []byte{0, 0, 0, 1, 0, 0, 0x40, 0, 0, 0, 0x40, 0}},
-		{"ordine dei campi", BlockRequest{Index: 0x01020304, Begin: 0x05060708, Lenght: 0x090A0B0C},
+		{"valori tipici", BlockRequest{Index: 1, Begin: 16384, Length: 16384}, []byte{0, 0, 0, 1, 0, 0, 0x40, 0, 0, 0, 0x40, 0}},
+		{"ordine dei campi", BlockRequest{Index: 0x01020304, Begin: 0x05060708, Length: 0x090A0B0C},
 			[]byte{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12}},
-		{"massimi", BlockRequest{Index: math.MaxUint32, Begin: math.MaxUint32, Lenght: math.MaxUint32},
+		{"massimi", BlockRequest{Index: math.MaxUint32, Begin: math.MaxUint32, Length: math.MaxUint32},
 			bytes.Repeat([]byte{0xFF}, 12)},
 	}
 	for _, tt := range tests {
@@ -32,8 +32,8 @@ func TestBlockRequestMarshal(t *testing.T) {
 func TestBlockRequestRoundTrip(t *testing.T) {
 	for _, want := range []BlockRequest{
 		{},
-		{Index: 1, Begin: 16384, Lenght: 16384},
-		{Index: math.MaxUint32, Begin: math.MaxUint32, Lenght: math.MaxUint32},
+		{Index: 1, Begin: 16384, Length: 16384},
+		{Index: math.MaxUint32, Begin: math.MaxUint32, Length: math.MaxUint32},
 	} {
 		got, err := ParseBlockRequest(want.Marshal())
 		if err != nil || *got != want {

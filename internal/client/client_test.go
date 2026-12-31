@@ -229,7 +229,7 @@ func serve(conn net.Conn, infoHash [sha1.Size]byte, b behavior, onRequest func()
 				return
 			}
 			start := int(r.Index)*testPieceLen + int(r.Begin)
-			data := content[start : start+int(r.Lenght)]
+			data := content[start : start+int(r.Length)]
 			session.WriteMessage(conn, peer.NewPieceMessage(&peer.Block{Index: r.Index, Begin: r.Begin, Data: data}))
 			sent++
 		}
@@ -404,6 +404,49 @@ func TestClientAddDuplicate(t *testing.T) {
 	}
 	if c.Torrents[first.InfoHash] != first || len(c.Torrents) != 1 {
 		t.Fatalf("original torrent replaced: %v", c.Torrents)
+	}
+}
+
+func TestClientAddSameName(t *testing.T) {
+	ft := newFakeTracker(t, silent)
+	c := newTestClient(t)
+	if _, err := c.Add(torrentFile(t, ft.url, testName)); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	for _, name := range []string{testName, strings.ToUpper(testName)} {
+		// il flag private cambia l'info hash
+		info := strings.TrimSuffix(bencodeInfo(name), "e") + "7:privatei1ee"
+		path := writeTemp(t, fmt.Sprintf("d8:announce%d:%s4:info%se", len(ft.url), ft.url, info))
+		if _, err := c.Add(path); !errors.Is(err, ErrClientDuplicateTorrent) {
+			t.Fatalf("name %s: got %v, want %v", name, err, ErrClientDuplicateTorrent)
+		}
+	}
+	if len(c.Torrents) != 1 {
+		t.Fatalf("conflicting torrent added: %v", c.Torrents)
+	}
+}
+
+func TestClientAddAfterRemove(t *testing.T) {
+	ft := newFakeTracker(t, silent)
+	c := newTestClient(t)
+	path := torrentFile(t, ft.url, testName)
+
+	first, err := c.Add(path)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	for hash := range c.Torrents {
+		if err := c.Remove(hash); err != nil {
+			t.Fatalf("remove: %v", err)
+		}
+	}
+	second, err := c.Add(path)
+	if err != nil {
+		t.Fatalf("add after remove: %v", err)
+	}
+	if first == second {
+		t.Fatal("expected a new torrent")
 	}
 }
 

@@ -14,10 +14,10 @@ import (
 )
 
 const (
-	PeerIdLenght = 20
+	PeerIdLength = 20
 )
 
-type PeerId [PeerIdLenght]byte
+type PeerId [PeerIdLength]byte
 
 type Peer struct {
 	PeerId   PeerId

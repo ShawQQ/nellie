@@ -275,7 +275,7 @@ func (w *worker) handleBlock(b *peer.Block) error {
 	if err != nil {
 		return err
 	}
-	delete(w.inflight, peer.BlockRequest{Index: b.Index, Begin: b.Begin, Lenght: uint32(len(b.Data))})
+	delete(w.inflight, peer.BlockRequest{Index: b.Index, Begin: b.Begin, Length: uint32(len(b.Data))})
 	w.since = time.Now()
 	if !complete {
 		return nil

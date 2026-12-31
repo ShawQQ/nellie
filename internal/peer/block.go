@@ -14,14 +14,14 @@ const (
 type BlockRequest struct {
 	Index  uint32
 	Begin  uint32
-	Lenght uint32
+	Length uint32
 }
 
 func (r *BlockRequest) Marshal() []byte {
 	res := make([]byte, blockRequestPayloadLen)
 	binary.BigEndian.PutUint32(res[0:4], r.Index)
 	binary.BigEndian.PutUint32(res[4:8], r.Begin)
-	binary.BigEndian.PutUint32(res[8:12], r.Lenght)
+	binary.BigEndian.PutUint32(res[8:12], r.Length)
 	return res
 }
 
@@ -32,7 +32,7 @@ func ParseBlockRequest(payload []byte) (*BlockRequest, error) {
 	return &BlockRequest{
 		Index:  binary.BigEndian.Uint32(payload[0:4]),
 		Begin:  binary.BigEndian.Uint32(payload[4:8]),
-		Lenght: binary.BigEndian.Uint32(payload[8:12]),
+		Length: binary.BigEndian.Uint32(payload[8:12]),
 	}, nil
 }
 

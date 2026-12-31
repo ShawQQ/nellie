@@ -102,7 +102,7 @@ func requestBlocks(t *testing.T, w *worker, conn *fakeConn) []peer.BlockRequest 
 
 func (f *fixture) pieceMessage(r peer.BlockRequest) *peer.Message {
 	start := int(r.Index)*testPieceLen + int(r.Begin)
-	return peer.NewPieceMessage(&peer.Block{Index: r.Index, Begin: r.Begin, Data: f.content[start : start+int(r.Lenght)]})
+	return peer.NewPieceMessage(&peer.Block{Index: r.Index, Begin: r.Begin, Data: f.content[start : start+int(r.Length)]})
 }
 
 func TestWorkerFirstMessage(t *testing.T) {
@@ -268,7 +268,7 @@ func corruptedPiece(t *testing.T, w *worker, conn *fakeConn) error {
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
-		err = w.handle(peer.NewPieceMessage(&peer.Block{Index: r.Index, Begin: r.Begin, Data: make([]byte, r.Lenght)}))
+		err = w.handle(peer.NewPieceMessage(&peer.Block{Index: r.Index, Begin: r.Begin, Data: make([]byte, r.Length)}))
 	}
 	return err
 }

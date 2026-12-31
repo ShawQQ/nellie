@@ -2,6 +2,7 @@ package tracker
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -146,17 +147,22 @@ func decodeHTTPResponse(body []byte) (*AnnounceResponse, error) {
 	if raw.FailureReason != "" { //qualcuno ha risposto 200 OK con un errore dentro
 		return nil, &TrackerError{Msg: string(raw.FailureReason)}
 	}
+	errs := make([]error, 0)
 	peers := make([]peer.Peer, 0)
-	peer4, err := peer.DecodePeers(raw.Peers, ip.IPv4)
-	if err != nil {
-		return nil, err
+	if raw.Peers != nil {
+		peer4, err := peer.DecodePeers(raw.Peers, ip.IPv4)
+		peers = append(peers, peer4...)
+		errs = append(errs, err)
 	}
-	peers = append(peers, peer4...)
-	peer6, _ := peer.DecodePeers(raw.Peers6, ip.IPv6)
-	if len(peer6) != 0 {
+	if raw.Peers6 != nil {
+		peer6, err := peer.DecodePeers(raw.Peers6, ip.IPv6)
 		peers = append(peers, peer6...)
+		errs = append(errs, err)
 	}
-
+	err = errors.Join(errs...)
+	if len(peers) == 0 && err != nil {
+		return nil, errors.Join(errs...)
+	}
 	return &AnnounceResponse{
 		Interval:    time.Duration(raw.Interval) * time.Second,
 		MinInterval: time.Duration(raw.MinInterval) * time.Second,

@@ -73,9 +73,9 @@ func (c *fakeConn) deadlineCalls() []time.Time {
 	return append([]time.Time(nil), c.deadlines...)
 }
 
-type dialFunc func(context.Context, *peer.Peer) (net.Conn, error)
+type dialFunc func(context.Context, string) (net.Conn, error)
 
-func (f dialFunc) DialContext(ctx context.Context, p *peer.Peer) (net.Conn, error) {
+func (f dialFunc) DialContext(ctx context.Context, p string) (net.Conn, error) {
 	return f(ctx, p)
 }
 func (f dialFunc) Timeout() time.Duration {
@@ -83,7 +83,7 @@ func (f dialFunc) Timeout() time.Duration {
 }
 
 func dialTo(c net.Conn) dialer.Dialer {
-	return dialFunc(func(context.Context, *peer.Peer) (net.Conn, error) { return c, nil })
+	return dialFunc(func(context.Context, string) (net.Conn, error) { return c, nil })
 }
 
 func validPeer() *peer.Peer {
@@ -221,7 +221,7 @@ func TestFailures(t *testing.T) {
 			setup: func(_ *fakeConn, _ *HandshakeConfig, p *peer.Peer) { p.Port = 0 }},
 		{name: "errore di connessione", is: boom,
 			setup: func(_ *fakeConn, c *HandshakeConfig, _ *peer.Peer) {
-				c.Dialer = dialFunc(func(context.Context, *peer.Peer) (net.Conn, error) { return nil, boom })
+				c.Dialer = dialFunc(func(context.Context, string) (net.Conn, error) { return nil, boom })
 			}},
 		{name: "errore deadline", is: boom,
 			setup: func(f *fakeConn, _ *HandshakeConfig, _ *peer.Peer) { f.deadlineErr = boom }},

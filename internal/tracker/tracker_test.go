@@ -37,7 +37,7 @@ func validInfoHash() [sha1.Size]byte {
 // validPeer restituisce il peer locale usato nelle richieste: 192.0.2.10:6881.
 // Il peer id contiene byte non stampabili per stressare l'escaping.
 func validPeer() peer.Peer {
-	var id [peer.PeerIdLenght]byte
+	var id [peer.PeerIdLength]byte
 	for i := range id {
 		id[i] = byte(0xA0 + i)
 	}

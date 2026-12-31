@@ -84,7 +84,7 @@ func (p *Pool) Run(ctx context.Context, peers []peer.Peer) error {
 
 func (p *Pool) serve(ctx context.Context, abort context.CancelCauseFunc, remote peer.Peer) error {
 	res, err := session.NewHandshakeMachine(ctx, &remote, session.HandshakeConfig{
-		Dialer:  *p.Config.Dialer,
+		Dialer:  p.Config.Dialer,
 		Self:    p.Config.Handshake,
 		Timeout: p.Config.HandshakeTimeout,
 	}).Run()

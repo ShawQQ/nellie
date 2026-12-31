@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/netip"
+	"strings"
 	"time"
 
 	"github.com/ShawQQ/nellie/internal/net/dialer"
@@ -16,7 +17,7 @@ import (
 )
 
 const (
-	peerIdPrefix    = "tprefix"
+	peerIdPrefix    = "nellie-" //richiesto da BEP 3
 	listenPort      = 6881
 	dialTimeout     = 10 * time.Second
 	defaultRetryMin = 15 * time.Second
@@ -24,15 +25,16 @@ const (
 )
 
 type Client struct {
-	Cfg      ClientConfig
-	Local    peer.Peer
-	Dialer   dialer.Dialer
-	Torrents map[[sha1.Size]byte]*Torrent
-	Closed   bool
-	ctx      context.Context
-	cancel   context.CancelFunc
-	retryMin time.Duration
-	retryMax time.Duration
+	Cfg          ClientConfig
+	Local        peer.Peer
+	Dialer       dialer.Dialer
+	Torrents     map[[sha1.Size]byte]*Torrent
+	TorrentsName map[string]bool //per evitare file duplicati con info hash diversi
+	Closed       bool
+	ctx          context.Context
+	cancel       context.CancelFunc
+	retryMin     time.Duration
+	retryMax     time.Duration
 }
 
 func NewClient(cfg ClientConfig) *Client {
@@ -46,11 +48,12 @@ func NewClient(cfg ClientConfig) *Client {
 			Port:   listenPort,
 		},
 
-		Torrents: make(map[[20]byte]*Torrent),
-		ctx:      ctx,
-		cancel:   cancel,
-		retryMin: defaultRetryMin,
-		retryMax: defaultRetryMax,
+		Torrents:     make(map[[20]byte]*Torrent),
+		TorrentsName: make(map[string]bool),
+		ctx:          ctx,
+		cancel:       cancel,
+		retryMin:     defaultRetryMin,
+		retryMax:     defaultRetryMax,
 	}
 }
 
@@ -66,7 +69,12 @@ func (c *Client) Add(path string) (*Torrent, error) {
 	if c.Closed {
 		return nil, ErrClientClosed
 	}
+	name := strings.ToLower(string(meta.Info.Name))
 	_, ok := c.Torrents[meta.InfoHash]
+	if ok {
+		return nil, ErrClientDuplicateTorrent
+	}
+	_, ok = c.TorrentsName[name]
 	if ok {
 		return nil, ErrClientDuplicateTorrent
 	}
@@ -75,6 +83,7 @@ func (c *Client) Add(path string) (*Torrent, error) {
 		return nil, err
 	}
 	c.Torrents[meta.InfoHash] = t
+	c.TorrentsName[name] = true
 	ctx, cancel := context.WithCancel(c.ctx)
 	t.Cancel = cancel
 	go t.run(ctx)
@@ -89,6 +98,7 @@ func (c *Client) Remove(infoHash [sha1.Size]byte) error {
 		return &ClientError{Msg: fmt.Sprintf("torrent with info hash %s not found", infoHash)}
 	}
 	delete(c.Torrents, infoHash)
+	delete(c.TorrentsName, strings.ToLower(t.Name))
 	t.Cancel()
 	<-t.Done()
 	return nil

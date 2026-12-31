@@ -15,7 +15,7 @@ type blockState struct {
 type piece struct {
 	index        int
 	blocks       []blockState
-	lenght       uint64
+	length       uint64
 	free         uint64
 	inflight     uint64
 	missing      uint64
@@ -37,11 +37,11 @@ func compare(a *piece, b *piece) int {
 	)
 }
 
-func newPiece(index int, lenght uint64) *piece {
+func newPiece(index int, length uint64) *piece {
 	p := &piece{
 		index:  index,
-		blocks: make([]blockState, (lenght+peer.BlockSize-1)/peer.BlockSize),
-		lenght: lenght,
+		blocks: make([]blockState, (length+peer.BlockSize-1)/peer.BlockSize),
+		length: length,
 	}
 	p.reset()
 	return p
@@ -52,7 +52,7 @@ func (p *piece) request(i int) peer.BlockRequest {
 	return peer.BlockRequest{
 		Index:  uint32(p.index),
 		Begin:  uint32(begin),
-		Lenght: uint32(min(peer.BlockSize, p.lenght-begin)),
+		Length: uint32(min(peer.BlockSize, p.length-begin)),
 	}
 }
 

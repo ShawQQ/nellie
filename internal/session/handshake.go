@@ -132,7 +132,7 @@ func (m *HandshakeMachine) step() (HandshakeState, error) {
 			return HandshakeFailed, err
 		}
 	case HandshakeConnecting:
-		conn, err := m.Cfg.Dialer.DialContext(m.Context, m.Remote)
+		conn, err := m.Cfg.Dialer.DialContext(m.Context, m.Remote.String())
 		if err != nil {
 			return HandshakeFailed, err
 		}

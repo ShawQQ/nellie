@@ -32,13 +32,13 @@ const (
 	udpAnnounceHeaderSize  = 20 // action, transaction id, interval, leechers, seeders
 	udpErrorHeaderSize     = 8  // action, transaction id (poi il messaggio)
 
-	maxUDPPacketSize = 1<<16 - 1
+	maxUDPPacketSize = 1 << 11
 
 	udpConnectionTTL = time.Minute // un connection id vale un minuto dopo la ricezione
 
-	// BEP 15: dopo n ritrasmissioni senza risposta si aspetta 15 * 2^n secondi, con n <= 8
+	// BEP 15: dopo n ritrasmissioni senza risposta si aspetta 15 * 2^n secondi, con n <= 6
 	defaultUDPTimeout = 15 * time.Second
-	maxUDPRetries     = 8
+	maxUDPRetries     = 6
 )
 
 type UDPTracker struct {

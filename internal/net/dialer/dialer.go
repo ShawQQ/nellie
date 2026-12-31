@@ -4,12 +4,10 @@ import (
 	"context"
 	"net"
 	"time"
-
-	"github.com/ShawQQ/nellie/internal/peer"
 )
 
 type Dialer interface {
-	DialContext(ctx context.Context, remote *peer.Peer) (net.Conn, error)
+	DialContext(ctx context.Context, remote string) (net.Conn, error)
 	Timeout() time.Duration
 }
 
@@ -24,7 +22,7 @@ func (d *TCPDialer) Timeout() time.Duration {
 	return d.timeout
 }
 
-func (d *TCPDialer) DialContext(ctx context.Context, remote *peer.Peer) (net.Conn, error) {
+func (d *TCPDialer) DialContext(ctx context.Context, remote string) (net.Conn, error) {
 	nd := net.Dialer{Timeout: d.Timeout()}
-	return nd.DialContext(ctx, "tcp", remote.String())
+	return nd.DialContext(ctx, "tcp", remote)
 }
