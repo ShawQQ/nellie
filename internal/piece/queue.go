@@ -16,6 +16,7 @@ type PieceQueue struct {
 	remaining int
 	order     func(a *piece, b *piece) int
 	changed   chan struct{}
+	has       []uint32 //pezzi completati
 	done      chan struct{}
 }
 
@@ -196,6 +197,7 @@ func (q *PieceQueue) Complete(index uint32) error {
 	}
 	q.completed.SetPiece(p.index)
 	q.remaining--
+	q.has = append(q.has, index)
 	if q.remaining == 0 {
 		close(q.done)
 	}
