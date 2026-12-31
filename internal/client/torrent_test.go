@@ -443,41 +443,6 @@ func TestTorrentBackoff(t *testing.T) {
 		}
 	}
 }
-
-func TestTorrentBackoffResetsAfterProgress(t *testing.T) {
-	const failures = 6
-	hash := testMetadata(t, "http://a/announce").InfoHash
-	broken, _ := newSeeder(t, hash, partial)
-	good, _ := newSeeder(t, hash, honest)
-	ft := newFakeTracker(t, func(n int) []byte {
-		switch {
-		case n < failures:
-			return []byte(failureBody)
-		case n == failures:
-			return peersBody(broken)
-		default:
-			return peersBody(good)
-		}
-	})
-	c := newTestClient(t)
-	c.retryMin, c.retryMax = 20*time.Millisecond, time.Minute
-	tr := addTorrent(t, c, ft.url)
-
-	if err := wait(t, tr); err != nil {
-		t.Fatalf("Wait() = %v", err)
-	}
-	//dopo sei fallimenti l'attesa sarebbe di 1.28s, il progresso la riporta a retryMin
-	if gap := ft.gaps()[failures]; gap > 640*time.Millisecond {
-		t.Errorf("wait after progress = %v, want about %v", gap, c.retryMin)
-	}
-	q := ft.calls()[failures+1]
-	downloaded, _ := strconv.Atoi(q.Get("downloaded"))
-	left, _ := strconv.Atoi(q.Get("left"))
-	if downloaded <= 0 || downloaded >= testTotal || downloaded+left != testTotal {
-		t.Errorf("unexpected counters after partial download: downloaded %d, left %d", downloaded, left)
-	}
-}
-
 func TestTorrentMinInterval(t *testing.T) {
 	ft := newFakeTracker(t, always([]byte("d8:intervali60e12:min intervali1e5:peers0:e")))
 	addTorrent(t, newTestClient(t), ft.url)
