@@ -187,10 +187,11 @@ func (t *Torrent) announce(ctx context.Context, event tracker.TrackerEvent) (*tr
 	if err != nil {
 		return nil, err
 	}
-	downloaded := t.Stat().Downloaded
+	stat := t.Stat()
 	req.Event = event
-	req.Downloaded = downloaded
-	req.Left = t.Total - downloaded
+	req.Downloaded = stat.Downloaded
+	req.Uploaded = stat.Uploaded
+	req.Left = t.Total - stat.Downloaded
 	return t.Announcer.Announce(ctx, req)
 }
 
@@ -213,6 +214,12 @@ func (t *Torrent) addDownloaded(n int) {
 	defer t.mu.Unlock()
 	t.downloaded += uint64(n)
 	t.err = nil
+}
+
+func (t *Torrent) addUploaded(n int) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.uploaded += uint64(n)
 }
 
 // stato attuale del torrent

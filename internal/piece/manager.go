@@ -24,7 +24,7 @@ type PieceDownloader interface {
 }
 type PieceUploader interface {
 	Available() (*peer.Bitfield, int)
-	CompletedSince(cursor int) (uint32, int)
+	CompletedSince(cursor int) ([]uint32, int)
 	Changed() <-chan struct{}
 	ReadBlock(r peer.BlockRequest) ([]byte, error)
 }
@@ -180,3 +180,8 @@ func (m *Manager) reject(index uint32) ([]peer.PeerId, error) {
 	}
 	return culprits, m.Queue.Reset(index)
 }
+
+var (
+	_ PieceDownloader = (*Manager)(nil)
+	_ PieceUploader   = (*Manager)(nil)
+)
