@@ -6,6 +6,30 @@ import (
 	"github.com/ShawQQ/nellie/internal/peer"
 )
 
+type PieceState uint8
+
+const (
+	StateMissing PieceState = iota
+	StateDownloading
+	StateVerifying
+	StateAvailable
+)
+
+func (s PieceState) String() string {
+	switch s {
+	case StateMissing:
+		return "missing"
+	case StateDownloading:
+		return "downloading"
+	case StateVerifying:
+		return "verifying"
+	case StateAvailable:
+		return "available"
+	default:
+		return "???"
+	}
+}
+
 type blockState struct {
 	owner     peer.PeerId
 	requested bool
