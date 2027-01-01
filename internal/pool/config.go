@@ -16,8 +16,7 @@ const (
 )
 
 type PoolConfig struct {
-	Queue            *piece.PieceQueue
-	Storage          *piece.PieceStorage
+	Pieces           piece.PieceDownloader
 	Dialer           dialer.Dialer
 	Handshake        *peer.Handshake
 	NumPieces        int

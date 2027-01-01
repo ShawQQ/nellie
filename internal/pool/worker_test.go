@@ -147,7 +147,7 @@ func TestWorkerRegister(t *testing.T) {
 			if w.remote.Bitfield.NumPieces != 5 || w.remote.Bitfield.HasPiece(1) != tt.has {
 				t.Fatalf("unexpected bitfield: %+v", w.remote.Bitfield)
 			}
-			if _, _, err := w.pool.Config.Queue.Acquire(w.remote.PeerId, 0); err != nil {
+			if _, _, err := w.pool.Config.Pieces.Next(w.remote.PeerId, 0); err != nil {
 				t.Fatalf("peer not registered: %v", err)
 			}
 		})
@@ -278,14 +278,14 @@ func TestWorkerCorruptedPieces(t *testing.T) {
 	f.cfg.Pipeline = 2
 	w, conn := readyWorker(t, f)
 
-	for i := 1; i < maxHashFailures; i++ {
+	for i := 1; i < piece.MaxStrikes; i++ {
 		if err := corruptedPiece(t, w, conn); err != nil {
 			t.Fatalf("failure %d must be tolerated, got %v", i, err)
 		}
 	}
 	var pe *PoolError
 	if err := corruptedPiece(t, w, conn); !errors.As(err, &pe) {
-		t.Fatalf("expected *PoolError after %d failures, got %v", maxHashFailures, err)
+		t.Fatalf("expected *PoolError after %d failures, got %v", piece.MaxStrikes, err)
 	}
 }
 
@@ -403,7 +403,7 @@ func TestWorkerRunRemovesPeer(t *testing.T) {
 	if err := stop(); err == nil {
 		t.Fatal("expected an error after disconnection")
 	}
-	if _, _, err := w.pool.Config.Queue.Acquire(w.remote.PeerId, 1); err == nil {
+	if _, _, err := w.pool.Config.Pieces.Next(w.remote.PeerId, 1); err == nil {
 		t.Fatal("peer still registered in the queue")
 	}
 }
@@ -413,4 +413,39 @@ func TestWorkerRunHandlesFirstMessage(t *testing.T) {
 	_, send, received, _ := startWorker(t, newFixture(t))
 	send(peer.NewHaveMessage(0))
 	expect(t, received, peer.MsgInterested)
+}
+
+// un worker deve uscire anche se il suo peer è stato escluso per pezzi
+// completati da un altro worker
+func TestWorkerStopsWhenPeerIsBanned(t *testing.T) {
+	f := newFixture(t)
+	f.cfg.Pipeline = 1
+	first, conn := readyWorker(t, f)
+
+	other := *first.remote
+	other.PeerId = peer.PeerId{2}
+	second := &worker{pool: first.pool, remote: &other, conn: &fakeConn{}, inflight: map[peer.BlockRequest]bool{}, interested: true}
+	if err := second.register(bitfieldMessage(f.cfg.NumPieces, 0, 1, 2, 3)); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	for range piece.MaxStrikes {
+		//first invia un blocco errato, second completa il pezzo
+		for _, w := range []*worker{first, second} {
+			c := w.conn.(*fakeConn)
+			r := requestBlocks(t, w, c)[0]
+			m := f.pieceMessage(r)
+			if w == first {
+				m = peer.NewPieceMessage(&peer.Block{Index: r.Index, Begin: r.Begin, Data: make([]byte, r.Length)})
+			}
+			err := w.handle(m)
+			if err != nil && !first.pool.Config.Pieces.Banned(w.remote.PeerId) {
+				t.Fatalf("unexpected error: %v", err)
+			}
+		}
+	}
+	var pe *PoolError
+	if _, err := first.request(); !errors.As(err, &pe) {
+		t.Fatalf("expected *PoolError, got %v (sent %d)", err, len(conn.sent(t)))
+	}
 }

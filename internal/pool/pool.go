@@ -15,7 +15,7 @@ type Pool struct {
 }
 
 func NewPool(cfg PoolConfig) (*Pool, error) {
-	if cfg.Queue == nil || cfg.Storage == nil || cfg.Dialer == nil || cfg.Handshake == nil || cfg.NumPieces <= 0 {
+	if cfg.Pieces == nil || cfg.Dialer == nil || cfg.Handshake == nil || cfg.NumPieces <= 0 {
 		return nil, &PoolError{Msg: "invalid config for pool"}
 	}
 	if cfg.MaxPeers <= 0 {
@@ -39,7 +39,7 @@ func (p *Pool) Run(ctx context.Context, peers []peer.Peer) error {
 	defer abort(nil)
 	go func() {
 		select {
-		case <-p.Config.Queue.Done():
+		case <-p.Config.Pieces.Done():
 			abort(nil)
 		case <-run.Done():
 		}
@@ -70,7 +70,7 @@ func (p *Pool) Run(ctx context.Context, peers []peer.Peer) error {
 	wg.Wait()
 
 	select {
-	case <-p.Config.Queue.Done():
+	case <-p.Config.Pieces.Done():
 		return nil
 	default:
 	}

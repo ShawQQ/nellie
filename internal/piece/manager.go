@@ -11,6 +11,24 @@ import (
 
 const MaxStrikes = 5 //pezzi invalidi massimi prima del ban
 
+type PieceDownloader interface {
+	Join(p *peer.Peer) error
+	Leave(id peer.PeerId)
+	Have(id peer.PeerId, index uint32) error
+	Interesting(id peer.PeerId) bool
+	Next(id peer.PeerId, n int) ([]peer.BlockRequest, <-chan struct{}, error)
+	Deliver(id peer.PeerId, b *peer.Block) ([]peer.PeerId, error)
+	Release(id peer.PeerId)
+	Banned(id peer.PeerId) bool
+	Done() <-chan struct{}
+}
+type PieceUploader interface {
+	Available() (*peer.Bitfield, int)
+	CompletedSince(cursor int) (uint32, int)
+	Changed() <-chan struct{}
+	ReadBlock(r peer.BlockRequest) ([]byte, error)
+}
+
 type Store interface {
 	io.ReaderAt
 	io.WriterAt

@@ -17,7 +17,6 @@ import (
 const (
 	keepAliveInterval = 90 * time.Second
 	readTimeout       = 3 * time.Minute
-	maxHashFailures   = 3
 )
 
 type worker struct {
@@ -30,7 +29,6 @@ type worker struct {
 	inflight   map[peer.BlockRequest]bool
 	since      time.Time
 	lastSend   time.Time
-	failures   int
 }
 
 func (w *worker) String() string {
@@ -46,7 +44,7 @@ func (w *worker) run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	defer w.pool.Config.Queue.RemovePeer(w.remote.PeerId)
+	defer w.pool.Config.Pieces.Leave(w.remote.PeerId)
 	if first.ID != peer.MsgBitfield {
 		err := w.handle(first)
 		if err != nil {
@@ -80,7 +78,7 @@ func (w *worker) run(ctx context.Context) error {
 		case <-wait:
 		case <-tick.C:
 			err = w.check()
-		case <-cfg.Queue.Done():
+		case <-cfg.Pieces.Done():
 			return nil
 		case <-ctx.Done():
 			return ctx.Err()
@@ -124,11 +122,11 @@ func (w *worker) register(first *peer.Message) error {
 		w.remote.Bitfield = *b
 	}
 	slog.Info("Added peer for worker", "worker", w, "peer", w.remote.PeerId)
-	return w.pool.Config.Queue.AddPeer(w.remote)
+	return w.pool.Config.Pieces.Join(w.remote)
 }
 
 func (w *worker) have(index uint32) error {
-	err := w.pool.Config.Queue.Have(w.remote.PeerId, index)
+	err := w.pool.Config.Pieces.Have(w.remote.PeerId, index)
 	if err != nil {
 		return err
 	}
@@ -166,8 +164,11 @@ func (w *worker) send(m *peer.Message) error {
 }
 
 func (w *worker) request() (<-chan struct{}, error) {
-	q := w.pool.Config.Queue
-	if !w.interested && q.Interesting(w.remote.PeerId) {
+	pieces := w.pool.Config.Pieces
+	if pieces.Banned(w.remote.PeerId) {
+		return nil, ErrBannedPeer
+	}
+	if !w.interested && pieces.Interesting(w.remote.PeerId) {
 		w.interested = true
 		err := w.send(peer.NewInterestedMessage())
 		if err != nil {
@@ -178,7 +179,7 @@ func (w *worker) request() (<-chan struct{}, error) {
 	if w.choked || !w.interested || free <= 0 {
 		return nil, nil
 	}
-	reqs, wait, err := q.Acquire(w.remote.PeerId, free)
+	reqs, wait, err := pieces.Next(w.remote.PeerId, free)
 	if err != nil {
 		return nil, err
 	}
@@ -205,7 +206,7 @@ func (w *worker) check() error {
 		if stalled > cfg.RequestTimeout {
 			return &PoolError{Msg: fmt.Sprintf("request time out for worker %s", w)}
 		}
-	} else if stalled > cfg.IdleTimeout && (w.choked || !cfg.Queue.Interesting(w.remote.PeerId)) {
+	} else if stalled > cfg.IdleTimeout && (w.choked || !cfg.Pieces.Interesting(w.remote.PeerId)) {
 		return &PoolError{Msg: fmt.Sprintf("worker %s got idle peer, choked or without pieces", w)}
 	}
 	if time.Since(w.lastSend) > keepAliveInterval {
@@ -218,14 +219,14 @@ func (w *worker) handle(m *peer.Message) error {
 	if m.KeepAlive {
 		return nil
 	}
-	q := w.pool.Config.Queue
+	pieces := w.pool.Config.Pieces
 	id := w.remote.PeerId
 	switch m.ID {
 	case peer.MsgChoke:
 		if !w.choked {
 			w.choked = true
 			w.since = time.Now()
-			q.ReleaseAll(id)
+			pieces.Release(id)
 			clear(w.inflight)
 		}
 	case peer.MsgUnchoke:
@@ -268,38 +269,19 @@ func (w *worker) handleBitfield(b *peer.Bitfield) error {
 }
 
 func (w *worker) handleBlock(b *peer.Block) error {
-	complete, err := w.pool.Config.Queue.Receive(w.remote.PeerId, b, w.pool.Config.Storage.Store)
+	culprits, err := w.pool.Config.Pieces.Deliver(w.remote.PeerId, b)
 	if errors.Is(err, piece.ErrNotRequested) {
 		return nil
+	}
+	if errors.Is(err, piece.ErrStoreFailed) {
+		w.abort(err)
 	}
 	if err != nil {
 		return err
 	}
 	delete(w.inflight, peer.BlockRequest{Index: b.Index, Begin: b.Begin, Length: uint32(len(b.Data))})
-	w.since = time.Now()
-	if !complete {
-		return nil
+	if len(culprits) > 0 && w.pool.Config.Pieces.Banned(w.remote.PeerId) {
+		return ErrBannedPeer
 	}
-	return w.verify(b.Index)
-}
-
-func (w *worker) verify(index uint32) error {
-	q := w.pool.Config.Queue
-	_, err := w.pool.Config.Storage.Verify(index)
-	if errors.Is(err, piece.ErrHashMismatch) { //hash diverso da quello comunicato dal tracker
-		err = q.Reset(index)
-		if err != nil {
-			return err
-		}
-		w.failures++
-		if w.failures >= maxHashFailures {
-			return &PoolError{Msg: "too many corrupted pieces"}
-		}
-		return nil
-	}
-	if err != nil {
-		w.abort(err)
-		return err
-	}
-	return q.Complete(index)
+	return nil
 }

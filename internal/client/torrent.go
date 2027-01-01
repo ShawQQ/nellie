@@ -28,6 +28,10 @@ func (w progressWriter) WriteAt(b []byte, off int64) (int, error) {
 	return n, err
 }
 
+func (w progressWriter) ReadAt(b []byte, off int64) (int, error) {
+	return w.t.Files.ReadAt(b, off)
+}
+
 // tempo announce di chiusura prima dell'uscita del programma
 const farewellTimeout = 5 * time.Second
 
@@ -51,7 +55,16 @@ type Torrent struct {
 }
 
 func NewTorrent(meta *torrent.TorrentMetadata, announcer *tracker.Announcer, client *Client) (*Torrent, error) {
-	queue, err := piece.NewPieceQueue(meta)
+	t := &Torrent{
+		Client:    client,
+		Name:      string(meta.Info.Name),
+		InfoHash:  meta.InfoHash,
+		Total:     meta.TotalSize,
+		Meta:      meta,
+		Announcer: announcer,
+		done:      make(chan struct{}),
+	}
+	pieces, err := piece.NewManager(meta, progressWriter{t})
 	if err != nil {
 		return nil, err
 	}
@@ -59,28 +72,14 @@ func NewTorrent(meta *torrent.TorrentMetadata, announcer *tracker.Announcer, cli
 	if err != nil {
 		return nil, err
 	}
+	t.Files = files
 	defer func() {
 		if err != nil {
 			files.Close()
 		}
 	}()
-	t := &Torrent{
-		Client:    client,
-		Name:      string(meta.Info.Name),
-		InfoHash:  meta.InfoHash,
-		Total:     meta.TotalSize,
-		Meta:      meta,
-		Files:     files,
-		Announcer: announcer,
-		done:      make(chan struct{}),
-	}
-	storage, err := piece.NewPieceStorage(meta, progressWriter{t})
-	if err != nil {
-		return nil, err
-	}
 	t.Pool, err = pool.NewPool(pool.PoolConfig{
-		Queue:            queue,
-		Storage:          storage,
+		Pieces:           pieces,
 		Dialer:           client.Dialer,
 		Handshake:        peer.NewHandshake(meta.InfoHash, client.Local.PeerId),
 		NumPieces:        len(meta.Info.Pieces) / sha1.Size,
