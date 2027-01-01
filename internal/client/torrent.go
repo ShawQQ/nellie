@@ -52,6 +52,7 @@ type Torrent struct {
 	state      TorrentState
 	err        error
 	downloaded uint64
+	uploaded   uint64
 }
 
 func NewTorrent(meta *torrent.TorrentMetadata, announcer *tracker.Announcer, client *Client) (*Torrent, error) {
