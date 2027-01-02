@@ -11,7 +11,8 @@ import (
 )
 
 type Pool struct {
-	Config PoolConfig
+	Config      PoolConfig
+	uploadSlots chan struct{}
 }
 
 func NewPool(cfg PoolConfig) (*Pool, error) {
@@ -31,7 +32,10 @@ func NewPool(cfg PoolConfig) (*Pool, error) {
 		cfg.IdleTimeout = defaultIdleTimeout
 	}
 	slog.Info("Created new pool", "pool_config", cfg)
-	return &Pool{Config: cfg}, nil
+	return &Pool{
+		Config:      cfg,
+		uploadSlots: make(chan struct{}, cfg.UploadSlots),
+	}, nil
 }
 
 func (p *Pool) Run(ctx context.Context, peers []peer.Peer) error {

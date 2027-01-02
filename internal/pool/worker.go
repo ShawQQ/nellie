@@ -20,15 +20,21 @@ const (
 )
 
 type worker struct {
-	pool       *Pool
-	remote     *peer.Peer
-	conn       net.Conn
-	abort      context.CancelCauseFunc
-	choked     bool
-	interested bool
-	inflight   map[peer.BlockRequest]bool
-	since      time.Time
-	lastSend   time.Time
+	pool           *Pool
+	remote         *peer.Peer
+	conn           net.Conn
+	abort          context.CancelCauseFunc
+	choked         bool
+	interested     bool
+	peerInterested bool
+	unchoking      bool
+	haveCursor     int
+	inflight       map[peer.BlockRequest]bool
+	out            *OutQueue
+	since          time.Time
+	lastSend       time.Time
+	lastRequest    time.Time
+	slotRetry      time.Time
 }
 
 func (w *worker) String() string {
