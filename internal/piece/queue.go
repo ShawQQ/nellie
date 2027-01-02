@@ -2,6 +2,7 @@ package piece
 
 import (
 	"fmt"
+	"slices"
 	"sync"
 
 	"github.com/ShawQQ/nellie/internal/peer"
@@ -16,6 +17,7 @@ type PieceQueue struct {
 	remaining int
 	order     func(a *piece, b *piece) int
 	changed   chan struct{}
+	has       []uint32 //pezzi completati
 	done      chan struct{}
 }
 
@@ -196,6 +198,7 @@ func (q *PieceQueue) Complete(index uint32) error {
 	}
 	q.completed.SetPiece(p.index)
 	q.remaining--
+	q.has = append(q.has, index)
 	if q.remaining == 0 {
 		close(q.done)
 	}
@@ -228,6 +231,63 @@ func (q *PieceQueue) SetPriority(index uint32, priority uint64) error {
 	}
 	p.priority = priority
 	return nil
+}
+
+func (q *PieceQueue) State(index uint32) (PieceState, error) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	p, err := q.piece(index)
+	if err != nil {
+		return StateMissing, err
+	}
+	switch {
+	case q.completed.HasPiece(p.index):
+		return StateAvailable, nil
+	case p.missing == 0:
+		return StateVerifying, nil
+	case p.free < uint64(len(p.blocks)):
+		return StateDownloading, nil
+	default:
+		return StateMissing, nil
+	}
+}
+
+func (q *PieceQueue) Contributors(index uint32) ([]peer.PeerId, error) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	p, err := q.piece(index)
+	if err != nil {
+		return nil, err
+	}
+	res := make([]peer.PeerId, 0)
+	for _, b := range p.blocks {
+		if b.received && !slices.Contains(res, b.owner) {
+			res = append(res, b.owner)
+		}
+	}
+	return res, nil
+}
+
+func (q *PieceQueue) Changed() <-chan struct{} {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	return q.changed
+}
+
+func (q *PieceQueue) Available() (*peer.Bitfield, int) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	has := peer.NewBitfield(len(q.pieces))
+	copy(has.Bits, q.completed.Bits)
+	return has, len(q.has)
+}
+
+// ritorna pezzi completati dopo cursor
+func (q *PieceQueue) CompletedSince(cursor int) ([]uint32, int) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	cursor = max(0, min(cursor, len(q.has)))
+	return slices.Clone(q.has[cursor:]), len(q.has)
 }
 
 // TODO: O(n)? capire se è un problema

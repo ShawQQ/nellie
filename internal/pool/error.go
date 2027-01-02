@@ -11,3 +11,4 @@ func (e *PoolError) Error() string {
 }
 
 var ErrNoPeer = &PoolError{Msg: "no peer available"}
+var ErrBannedPeer = &PoolError{Msg: "worker is requesting from banned peer"}

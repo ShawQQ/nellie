@@ -11,11 +11,12 @@ import (
 )
 
 type Pool struct {
-	Config PoolConfig
+	Config      PoolConfig
+	uploadSlots chan struct{}
 }
 
 func NewPool(cfg PoolConfig) (*Pool, error) {
-	if cfg.Queue == nil || cfg.Storage == nil || cfg.Dialer == nil || cfg.Handshake == nil || cfg.NumPieces <= 0 {
+	if cfg.Pieces == nil || cfg.Dialer == nil || cfg.Handshake == nil || cfg.NumPieces <= 0 {
 		return nil, &PoolError{Msg: "invalid config for pool"}
 	}
 	if cfg.MaxPeers <= 0 {
@@ -31,7 +32,10 @@ func NewPool(cfg PoolConfig) (*Pool, error) {
 		cfg.IdleTimeout = defaultIdleTimeout
 	}
 	slog.Info("Created new pool", "pool_config", cfg)
-	return &Pool{Config: cfg}, nil
+	return &Pool{
+		Config:      cfg,
+		uploadSlots: make(chan struct{}, cfg.UploadSlots),
+	}, nil
 }
 
 func (p *Pool) Run(ctx context.Context, peers []peer.Peer) error {
@@ -39,7 +43,7 @@ func (p *Pool) Run(ctx context.Context, peers []peer.Peer) error {
 	defer abort(nil)
 	go func() {
 		select {
-		case <-p.Config.Queue.Done():
+		case <-p.Config.Pieces.Done():
 			abort(nil)
 		case <-run.Done():
 		}
@@ -70,7 +74,7 @@ func (p *Pool) Run(ctx context.Context, peers []peer.Peer) error {
 	wg.Wait()
 
 	select {
-	case <-p.Config.Queue.Done():
+	case <-p.Config.Pieces.Done():
 		return nil
 	default:
 	}

@@ -34,6 +34,12 @@ type memoryWriter struct {
 	err  error
 }
 
+func (m *memoryWriter) ReadAt(b []byte, off int64) (int, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return copy(b, m.data[off:]), nil
+}
+
 func (m *memoryWriter) WriteAt(b []byte, off int64) (int, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -75,12 +81,8 @@ func newFixture(t *testing.T) *fixture {
 		TotalSize: testTotal,
 		Info:      torrent.TorrentInfo{PieceLength: testPieceLen, Pieces: bencode.BencodeString(hashes)},
 	}
-	queue, err := piece.NewPieceQueue(m)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
 	out := &memoryWriter{data: make([]byte, testTotal)}
-	storage, err := piece.NewPieceStorage(m, out)
+	pieces, err := piece.NewManager(m, out)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -88,8 +90,7 @@ func newFixture(t *testing.T) *fixture {
 		return nil, errors.New("unreachable")
 	})
 	return &fixture{content: content, out: out, cfg: PoolConfig{
-		Queue:          queue,
-		Storage:        storage,
+		Pieces:         pieces,
 		Dialer:         d,
 		Handshake:      peer.NewHandshake(infoHash, peer.PeerId{99}),
 		NumPieces:      len(hashes) / sha1.Size,
@@ -149,9 +150,9 @@ func (f *fixture) seeders(t *testing.T, behaviors ...behavior) []peer.Peer {
 			}
 		}()
 	}
-	var d dialer.Dialer = dialFunc(func(ctx context.Context, p string) (net.Conn, error) {
+	var d dialer.Dialer = dialFunc(func(ctx context.Context, a string) (net.Conn, error) {
 		var nd net.Dialer
-		return nd.DialContext(ctx, "tcp", addresses[p])
+		return nd.DialContext(ctx, "tcp", addresses[a])
 	})
 	f.cfg.Dialer = d
 	return peers
@@ -205,8 +206,7 @@ func (f *fixture) serve(conn net.Conn, id peer.PeerId, b behavior) {
 
 func TestNewPoolInvalid(t *testing.T) {
 	tests := map[string]func(*PoolConfig){
-		"no queue":     func(c *PoolConfig) { c.Queue = nil },
-		"no storage":   func(c *PoolConfig) { c.Storage = nil },
+		"no manager":   func(c *PoolConfig) { c.Pieces = nil },
 		"no dialer":    func(c *PoolConfig) { c.Dialer = nil },
 		"no handshake": func(c *PoolConfig) { c.Handshake = nil },
 		"no pieces":    func(c *PoolConfig) { c.NumPieces = 0 },

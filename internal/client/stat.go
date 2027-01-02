@@ -6,6 +6,7 @@ type TorrentStat struct {
 	State      TorrentState
 	Total      uint64
 	Downloaded uint64
+	Uploaded   uint64
 	Err        error
 }
 
@@ -14,6 +15,7 @@ func NewTorrentStat(t *Torrent) TorrentStat {
 		Name:       t.Name,
 		Total:      t.Total,
 		Downloaded: t.downloaded,
+		Uploaded:   t.uploaded,
 		State:      t.state,
 		Err:        t.err,
 	}
